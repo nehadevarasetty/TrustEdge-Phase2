@@ -29,7 +29,29 @@ class Gateway:
     def reconcile(self):
         with self.lock:
             devices = self.storage.devices()
-            active = {ip:d for ip,d in devices.items() if not d.get('deleting')}
+            active = {ip: d for ip, d in devices.items() if not d.get('deleting')}
+            requested_at = _utc_now()
+            pending = [
+                ip for ip, d in active.items()
+                if d.get('applied_tier') != d.get('desired_tier')
+                or d.get('enforcement_state') in ('failed', 'requested')
+                or d.get('verified_tier') != d.get('desired_tier')
+            ]
+            # Persist requested policy *before* apply so failures remain auditable
+            # and applied/verified are never advanced on an unverified write.
+            with self.storage.transaction():
+                for ip, d in active.items():
+                    changed = ip in pending or not self.ready
+                    d['requested_tier'] = d.get('desired_tier')
+                    d['last_policy_requested_at'] = requested_at
+                    if changed:
+                        d['enforcement_state'] = 'requested'
+                        self.storage.record_enforcement(
+                            action='policy_requested', result='requested', ip=ip,
+                            desired_tier=d.get('desired_tier'),
+                            applied_tier=d.get('applied_tier'),
+                            rule_id='inet trustedge')
+                    self.storage.save(d)
             try:
                 apply_result = self.policy.apply(active)
             except PolicyError as exc:
@@ -37,19 +59,45 @@ class Gateway:
                 with self.storage.transaction():
                     self.storage.event(action='enforcement_failed', error=self.error)
                     for ip, d in active.items():
+                        live = self.storage.devices().get(ip) or d
+                        live['enforcement_state'] = 'failed'
+                        live['last_enforcement_error'] = self.error
+                        # Do not change applied_tier / verified_tier on failure.
+                        self.storage.save(live)
                         self.storage.record_enforcement(
                             action='apply', result='failed', ip=ip,
-                            desired_tier=d.get('desired_tier'),
-                            applied_tier=d.get('applied_tier'),
+                            desired_tier=live.get('desired_tier'),
+                            applied_tier=live.get('applied_tier'),
                             error=self.error)
                     self.storage.record_health('firewall', 'error', {'error': self.error})
                 raise
+            verified = bool(isinstance(apply_result, dict) and apply_result.get('verified'))
+            if not verified:
+                # Fail closed: never claim enforcement success without verification.
+                self.error, self.ready = 'nftables verification missing', False
+                with self.storage.transaction():
+                    self.storage.event(action='enforcement_failed', error=self.error)
+                    for ip, d in active.items():
+                        live = self.storage.devices().get(ip) or d
+                        live['enforcement_state'] = 'failed'
+                        live['last_enforcement_error'] = self.error
+                        self.storage.save(live)
+                        self.storage.record_enforcement(
+                            action='verify', result='failed', ip=ip,
+                            desired_tier=live.get('desired_tier'),
+                            applied_tier=live.get('applied_tier'),
+                            error=self.error)
+                    self.storage.record_health('firewall', 'error', {'error': self.error})
+                raise PolicyError(self.error)
             with self.storage.transaction():
                 tier_changed = False
                 changed_ips = []
-                for ip, d in devices.items():
+                verified_at = _utc_now()
+                devices = self.storage.devices()
+                for ip, d in list(devices.items()):
                     if d.get('deleting'):
                         self.storage.db.execute('DELETE FROM devices WHERE ip=?', (ip,))
+                        self.storage.db.execute('DELETE FROM device_mac WHERE ip=?', (ip,))
                         self.storage.event(action='deleted', ip=ip)
                         self.detection_errors.pop(ip, None)
                     else:
@@ -58,41 +106,84 @@ class Gateway:
                             self.storage.event(action='tier_changed', ip=ip, previous=previous,
                                                tier=d['desired_tier'], trust=d['trust'])
                             d['previous_tier'] = previous
-                            d['tier_changed_at'] = _utc_now()
+                            d['tier_changed_at'] = verified_at
                             d['tier_change_reason'] = 'policy_reconcile'
                             tier_changed = True
                             changed_ips.append(ip)
                             self.storage.record_enforcement(
-                                action='tier_changed', result='ok', ip=ip,
+                                action='tier_changed', result='verified', ip=ip,
                                 desired_tier=d['desired_tier'],
                                 applied_tier=d['desired_tier'],
                                 rule_id='inet trustedge',
                                 detail={'previous': previous, 'verify': apply_result})
+                        elif d.get('enforcement_state') != 'verified' or not self.ready:
+                            self.storage.record_enforcement(
+                                action='policy_verified', result='verified', ip=ip,
+                                desired_tier=d['desired_tier'],
+                                applied_tier=d['desired_tier'],
+                                rule_id='inet trustedge',
+                                detail={'verify': apply_result})
                         d['applied_tier'] = d['desired_tier']
+                        d['verified_tier'] = d['desired_tier']
+                        d['enforcement_state'] = 'verified'
+                        d['last_policy_verified_at'] = verified_at
+                        d['last_policy_verify'] = apply_result
+                        d['last_enforcement_error'] = None
                         self.storage.save(d)
                 # Only log policy_applied when something moved — every-window spam
                 # buried tier_changed / quarantine_release in the events feed.
                 if tier_changed or not self.ready:
                     self.storage.event(action='policy_applied',
                                        changed_ips=changed_ips,
-                                       verify=apply_result if isinstance(apply_result, dict) else None)
+                                       verify=apply_result)
                     self.storage.record_health(
                         'firewall', 'ok',
-                        {'changed_ips': changed_ips, 'verify': apply_result
-                         if isinstance(apply_result, dict) else {'verified': True}})
+                        {'changed_ips': changed_ips, 'verify': apply_result})
             self.error, self.ready = None, True
 
-    def register(self, ip, name, destinations=(), device_type="custom", rate=5):
+    def register(self, ip, name, destinations=(), device_type="custom", rate=5, mac=None):
         with self.lock:
-            d = new_device(ip, name, destinations, device_type, rate)
+            from .storage import normalize_mac
+            mac = normalize_mac(mac) if mac else None
+            existing = self.storage.devices()
+            # MAC continuity: same MAC + different free IP → rebind, do not invent a new identity.
+            if mac:
+                bound_ip = self.storage.find_ip_by_mac(mac)
+                if bound_ip and bound_ip in existing and not existing[bound_ip].get('deleting'):
+                    if bound_ip != ip:
+                        if ip in existing and not existing[ip].get('deleting'):
+                            raise ValueError('IP already enrolled to a different device')
+                        self.storage.rebind_ip(bound_ip, ip)
+                        d = self.storage.devices()[ip]
+                        d.update(name=name, destinations=list(
+                            new_device(ip, name, destinations, device_type, rate, mac=mac)['destinations']))
+                        d['mac'] = mac
+                        with self.storage.transaction():
+                            self.storage.save(d)
+                            self.storage.event(action='device_rebinding_enrolled', ip=ip,
+                                               previous_ip=bound_ip, mac=mac, name=name)
+                        self.reconcile()
+                        return ip
+                    # Same IP + same MAC: idempotent update of name/destinations only.
+                    d = existing[bound_ip]
+                    validated = new_device(ip, name, destinations, d.get('device_type', device_type),
+                                           d.get('rate', rate), mac=mac)
+                    d.update(name=validated['name'], destinations=validated['destinations'], mac=mac)
+                    with self.storage.transaction():
+                        self.storage.save(d)
+                        self.storage.event(action='device_updated', ip=ip, mac=mac)
+                    self.reconcile()
+                    return ip
+            d = new_device(ip, name, destinations, device_type, rate, mac=mac)
             validator = getattr(self.policy, 'validate_device', None)
             if validator:
                 validator(d)
-            if d['ip'] in self.storage.devices():
+            if d['ip'] in existing and not existing[d['ip']].get('deleting'):
                 raise ValueError('device already registered')
             with self.storage.transaction():
                 self.storage.save(d)
-                self.storage.event(action='registered', ip=d['ip'], name=d['name'])
+                self.storage.event(action='registered', ip=d['ip'], name=d['name'],
+                                   mac=mac, device_id=d.get('device_id'))
             self.reconcile()
             return d['ip']
 

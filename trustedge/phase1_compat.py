@@ -181,11 +181,21 @@ def device_view(device, server=None):
         'stale': _device_is_stale(device, seen, window_seconds),
         'desired_tier': device.get('desired_tier'),
         'applied_tier': device.get('applied_tier'),
+        'requested_tier': device.get('requested_tier'),
+        'verified_tier': device.get('verified_tier'),
+        'enforcement_state': device.get('enforcement_state'),
         'enforcement_pending': (
-            (device.get('applied_tier') or device.get('desired_tier')) != device.get('desired_tier')
+            device.get('enforcement_state') in ('requested', 'failed', 'pending')
+            or (device.get('applied_tier') or device.get('desired_tier')) != device.get('desired_tier')
+            or device.get('verified_tier') != device.get('desired_tier')
         ),
+        'last_policy_verified_at': device.get('last_policy_verified_at'),
+        'last_enforcement_error': device.get('last_enforcement_error'),
         'previous_tier': device.get('previous_tier'),
         'tier_changed_at': device.get('tier_changed_at'),
+        'tier_change_reason': device.get('tier_change_reason'),
+        'device_id': device.get('device_id') or device.get('epoch'),
+        'previous_ips': list(device.get('previous_ips') or []),
         'model_ready': bool((device.get('model_info') or {})),
         'feature_schema': device.get('feature_schema'),
     }
@@ -621,14 +631,22 @@ def handle(server, method, path, query, body, bearer):
                 'schema_version': g.storage.get_meta('schema_version'),
                 'integrity': g.storage.integrity_check(),
                 'counts': db_counts,
+                'diagnostics': g.storage.diagnostics(),
             },
             'firewall': {
                 'ready': bool(g.status().get('ready')),
                 'error': g.status().get('error'),
                 'enforcement_pending': sum(
                     1 for d in devices
-                    if (d.get('applied_tier') or d.get('desired_tier')) != d.get('desired_tier')),
+                    if d.get('enforcement_state') in ('requested', 'failed', 'pending')
+                    or (d.get('applied_tier') or d.get('desired_tier')) != d.get('desired_tier')
+                    or d.get('verified_tier') != d.get('desired_tier')),
+                'last_verified_at': max(
+                    (d.get('last_policy_verified_at') for d in devices
+                     if d.get('last_policy_verified_at')),
+                    default=None),
             },
+            'detection_errors': g.status().get('detection_errors') or {},
         }, msg='TrustEdge API running (local-only; cloud telemetry disabled)')
 
     # Remaining routes require a principal (authorize already enforced JWT except public).
@@ -663,9 +681,12 @@ def handle(server, method, path, query, body, bearer):
             device_type = body.get('type') or body.get('device_type') or 'custom'
             dst = body.get('dst') or '172.21.0.10'
             rate = body.get('rate', 5)
+            mac = body.get('mac')
+            if not ip:
+                return err('ip is required', 400)
             if device_type not in CONTAMINATION:
                 return err(f'Unknown device type {device_type!r}', 400)
-            enrolled = g.register(ip, name, [dst], device_type, rate)
+            enrolled = g.register(ip, name, [dst], device_type, rate, mac=mac)
             return ok(device_view(g.storage.devices()[enrolled], server),
                       msg=f'Device {enrolled} registered — entering LEARNING phase', code=201)
 
@@ -795,7 +816,7 @@ def handle(server, method, path, query, body, bearer):
                 'registered', 'deleted', 'device_updated', 'rebaseline',
                 'detection_failed', 'baseline_learning_complete',
                 'attack_simulation_started', 'attack_simulation_stopped',
-                'policy_applied',
+                'policy_applied', 'device_ip_rebound', 'device_rebinding_enrolled',
             )
             rows = []
             for event in g.storage.events(actions=wanted, limit=max(n * 2, 200)):
@@ -827,6 +848,25 @@ def handle(server, method, path, query, body, bearer):
             n = min(int((query.get('n') or ['100'])[0]), 500)
             ip = (query.get('ip') or [None])[0]
             return ok(g.storage.enforcement(ip=ip, limit=n))
+
+        if method == 'GET' and parts == ['diagnostics']:
+            # Local observability only — no Tailscale / cloud probes.
+            diag = g.storage.diagnostics()
+            status = g.status()
+            return ok({
+                'database': diag,
+                'api': {
+                    'ready': status.get('ready'),
+                    'error': status.get('error'),
+                    'mode': server.mode,
+                    'detection_errors': status.get('detection_errors') or {},
+                },
+                'firewall': {
+                    'ready': bool(status.get('ready')),
+                    'error': status.get('error'),
+                    'last_health': diag.get('last_firewall_health'),
+                },
+            })
 
         if method == 'GET' and parts[:1] == ['cloud']:
             return ok(

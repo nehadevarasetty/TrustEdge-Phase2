@@ -1,33 +1,56 @@
 """SQLite owns device state and trusted local serialized model bundles.
 
-Phase A: WAL-backed local persistence with additive schema migrations.
+Phase A/B hardening: WAL-backed local persistence with additive schema migrations.
 No cloud backends. Detection/trust algorithms live elsewhere and stay frozen.
 """
 import json
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 # Retention bounds (rows). Tuned for Pi SD-card wear vs operator visibility.
 WINDOWS_PER_DEVICE = 300
 WINDOWS_TOTAL = 10000
 EVENTS_TOTAL = 10000
 ENFORCEMENT_TOTAL = 5000
+# Prefer pruning high-volume noise before security history.
+_PRUNE_FIRST_ACTIONS = frozenset({'window', 'policy_applied'})
+_MAC_RE = re.compile(r'^([0-9A-Fa-f]{2}([-:])){5}[0-9A-Fa-f]{2}$|^[0-9A-Fa-f]{12}$')
 
 
 def _utc_now():
     return datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
 
 
+def normalize_mac(mac):
+    """Return canonical lowercase aa:bb:… MAC, or None."""
+    if mac is None:
+        return None
+    if not isinstance(mac, str):
+        raise ValueError('mac must be a string')
+    text = mac.strip()
+    if not text:
+        return None
+    if not _MAC_RE.match(text):
+        raise ValueError('invalid mac address')
+    hex_only = re.sub(r'[^0-9A-Fa-f]', '', text).lower()
+    if len(hex_only) != 12:
+        raise ValueError('invalid mac address')
+    return ':'.join(hex_only[i:i + 2] for i in range(0, 12, 2))
+
+
 class Storage:
     def __init__(self, path, mode):
         self.path = path
-        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db = sqlite3.connect(path, check_same_thread=False, timeout=30.0)
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=FULL")
+        self.db.execute("PRAGMA busy_timeout=5000")
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT);
         CREATE TABLE IF NOT EXISTS devices (ip TEXT PRIMARY KEY, state TEXT NOT NULL);
@@ -93,7 +116,6 @@ class Storage:
             CREATE INDEX IF NOT EXISTS system_health_comp ON system_health(component, id DESC);
             CREATE INDEX IF NOT EXISTS events_id_desc ON events(id DESC);
             """)
-            # Generated action index when SQLite JSON1 is available.
             try:
                 self.db.execute(
                     "CREATE INDEX IF NOT EXISTS events_action "
@@ -101,6 +123,34 @@ class Storage:
                 )
             except sqlite3.OperationalError:
                 pass
+            self.set_meta('schema_version', '2')
+            self.set_meta('schema_migrated_at', _utc_now())
+            self.db.commit()
+            version = 2
+        if version < 3:
+            self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS device_mac (
+                mac TEXT PRIMARY KEY,
+                ip TEXT NOT NULL UNIQUE,
+                device_id TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS device_mac_ip ON device_mac(ip);
+            CREATE INDEX IF NOT EXISTS device_mac_device_id ON device_mac(device_id);
+            """)
+            # Rebuild MAC index from existing device JSON without inventing identities.
+            for ip, state in self.db.execute("SELECT ip, state FROM devices"):
+                try:
+                    device = json.loads(state)
+                except json.JSONDecodeError:
+                    continue
+                mac = normalize_mac(device.get('mac')) if device.get('mac') else None
+                if not mac:
+                    continue
+                device_id = device.get('device_id') or device.get('epoch') or ip
+                self.db.execute(
+                    "INSERT OR REPLACE INTO device_mac(mac,ip,device_id,updated_at) VALUES (?,?,?,?)",
+                    (mac, ip, device_id, _utc_now()))
             self.set_meta('schema_version', str(SCHEMA_VERSION))
             self.set_meta('schema_migrated_at', _utc_now())
             self.db.commit()
@@ -121,6 +171,74 @@ class Storage:
         self.db.execute(
             "INSERT INTO devices VALUES (?,?) ON CONFLICT(ip) DO UPDATE SET state=excluded.state",
             (device['ip'], json.dumps(device)))
+        self._sync_mac_index(device)
+
+    def _sync_mac_index(self, device):
+        ip = device.get('ip')
+        if not ip:
+            return
+        self.db.execute("DELETE FROM device_mac WHERE ip=?", (ip,))
+        mac = normalize_mac(device.get('mac')) if device.get('mac') else None
+        if not mac:
+            return
+        device_id = device.get('device_id') or device.get('epoch') or ip
+        # Enforce uniqueness: refuse to point the same MAC at two IPs silently.
+        row = self.db.execute("SELECT ip, device_id FROM device_mac WHERE mac=?", (mac,)).fetchone()
+        if row and row[0] != ip and row[1] != device_id:
+            raise ValueError(f'mac {mac} already bound to {row[0]}')
+        self.db.execute(
+            "INSERT INTO device_mac(mac,ip,device_id,updated_at) VALUES (?,?,?,?) "
+            "ON CONFLICT(mac) DO UPDATE SET ip=excluded.ip, device_id=excluded.device_id, "
+            "updated_at=excluded.updated_at",
+            (mac, ip, device_id, _utc_now()))
+
+    def find_ip_by_mac(self, mac):
+        mac = normalize_mac(mac)
+        if not mac:
+            return None
+        row = self.db.execute("SELECT ip FROM device_mac WHERE mac=?", (mac,)).fetchone()
+        return row[0] if row else None
+
+    def find_device_by_mac(self, mac):
+        ip = self.find_ip_by_mac(mac)
+        if not ip:
+            return None
+        return self.devices().get(ip)
+
+    def rebind_ip(self, old_ip, new_ip):
+        """Move an enrolled device to a new IP, preserving models/windows/history.
+
+        Requires the target IP to be free. Does not invent or merge identities.
+        """
+        from .registry import ipv4
+        old_ip, new_ip = ipv4(old_ip), ipv4(new_ip)
+        if old_ip == new_ip:
+            return old_ip
+        devices = self.devices()
+        if old_ip not in devices:
+            raise KeyError(old_ip)
+        if new_ip in devices:
+            raise ValueError('target IP already enrolled')
+        state = devices[old_ip]
+        previous = list(state.get('previous_ips') or [])
+        if old_ip not in previous:
+            previous.append(old_ip)
+        state['previous_ips'] = previous
+        state['ip'] = new_ip
+        with self.transaction():
+            self.db.execute(
+                "INSERT INTO devices(ip,state) VALUES (?,?)",
+                (new_ip, json.dumps(state)))
+            self.db.execute("UPDATE models SET ip=? WHERE ip=?", (new_ip, old_ip))
+            self.db.execute("UPDATE windows SET ip=? WHERE ip=?", (new_ip, old_ip))
+            self.db.execute("UPDATE enforcement SET ip=? WHERE ip=?", (new_ip, old_ip))
+            self.db.execute("DELETE FROM device_mac WHERE ip=?", (old_ip,))
+            self.db.execute("DELETE FROM devices WHERE ip=?", (old_ip,))
+            self._sync_mac_index(state)
+            self.event(action='device_ip_rebound', previous_ip=old_ip, ip=new_ip,
+                       device_id=state.get('device_id') or state.get('epoch'),
+                       mac=state.get('mac'))
+        return new_ip
 
     def model(self, ip):
         row = self.db.execute('SELECT payload FROM models WHERE ip=?', (ip,)).fetchone()
@@ -140,6 +258,23 @@ class Storage:
 
     def event(self, **detail):
         self.db.execute("INSERT INTO events(detail) VALUES (?)", (json.dumps(detail),))
+        self._prune_events()
+
+    def _prune_events(self):
+        total = self.db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        if total <= EVENTS_TOTAL:
+            return
+        overflow = total - EVENTS_TOTAL
+        # Delete oldest noisy actions first so security history lasts longer.
+        placeholders = ','.join('?' for _ in _PRUNE_FIRST_ACTIONS)
+        self.db.execute(
+            f"DELETE FROM events WHERE id IN ("
+            f" SELECT id FROM events WHERE json_extract(detail,'$.action') IN ({placeholders})"
+            f" ORDER BY id ASC LIMIT ?)",
+            (*_PRUNE_FIRST_ACTIONS, overflow))
+        total = self.db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        if total <= EVENTS_TOTAL:
+            return
         self.db.execute(
             "DELETE FROM events WHERE id <= (SELECT COALESCE(MAX(id),0)-? FROM events)",
             (EVENTS_TOTAL,))
@@ -278,6 +413,9 @@ class Storage:
 
     def checkpoint(self, mode='PASSIVE'):
         """Controlled WAL checkpoint. PASSIVE avoids blocking writers when busy."""
+        allowed = {'PASSIVE', 'FULL', 'RESTART', 'TRUNCATE'}
+        if mode not in allowed:
+            raise ValueError('invalid checkpoint mode')
         row = self.db.execute(f'PRAGMA wal_checkpoint({mode})').fetchone()
         return dict(busy=row[0], log=row[1], checkpointed=row[2]) if row else {}
 
@@ -294,6 +432,34 @@ class Storage:
             users=self.db.execute('SELECT COUNT(*) FROM users').fetchone()[0],
             enforcement=self.db.execute('SELECT COUNT(*) FROM enforcement').fetchone()[0],
         )
+
+    def diagnostics(self):
+        """Local observability snapshot — no secrets, no Tailscale dependency."""
+        path = Path(self.path)
+        sizes = {'main': path.stat().st_size if path.exists() else 0}
+        for suffix, key in (('-wal', 'wal'), ('-shm', 'shm')):
+            p = Path(str(path) + suffix)
+            sizes[key] = p.stat().st_size if p.exists() else 0
+        sizes['total'] = sum(sizes.values())
+        last_fw = self.latest_health('firewall', limit=1)
+        return {
+            'path': str(path),
+            'schema_version': self.get_meta('schema_version'),
+            'mode': self.get_meta('mode'),
+            'integrity': self.integrity_check(),
+            'counts': self.counts(),
+            'file_bytes': sizes,
+            'busy_timeout_ms': 5000,
+            'journal_mode': self.db.execute('PRAGMA journal_mode').fetchone()[0],
+            'foreign_keys': bool(self.db.execute('PRAGMA foreign_keys').fetchone()[0]),
+            'retention': {
+                'windows_per_device': WINDOWS_PER_DEVICE,
+                'windows_total': WINDOWS_TOTAL,
+                'events_total': EVENTS_TOTAL,
+                'enforcement_total': ENFORCEMENT_TOTAL,
+            },
+            'last_firewall_health': last_fw[0] if last_fw else None,
+        }
 
     def user_count(self):
         return self.db.execute('SELECT COUNT(*) FROM users').fetchone()[0]

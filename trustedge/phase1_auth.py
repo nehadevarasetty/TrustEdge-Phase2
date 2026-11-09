@@ -22,6 +22,7 @@ PUBLIC = {('POST', 'auth/login'), ('GET', 'status')}
 VIEWER_GET_PREFIXES = (
     'devices', 'device-types', 'attack-types', 'events', 'traffic', 'topology',
     'cloud', 'status', 'ws', 'network-load', 'learning-status', 'auth',
+    'enforcement', 'diagnostics', 'audit-log',
 )
 
 

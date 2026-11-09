@@ -16,6 +16,7 @@ class Policy:
     fail=False
     def apply(self,devices):
         if self.fail: raise PolicyError('nft rejected')
+        return {'table': 'fake', 'device_count': len(devices), 'verified': True}
 
 class DashboardTests(unittest.TestCase):
     def setUp(self):

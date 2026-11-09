@@ -150,21 +150,43 @@ class Handler(BaseHTTPRequestHandler):
                 result['capture'] = {'error': c.error, 'dropped': c.dropped} if c else None
                 if c and (c.error or not c.running):
                     result['ready'] = False
+                with g.lock:
+                    result['database'] = g.storage.diagnostics()
+                    result['firewall'] = {
+                        'ready': bool(result.get('ready')),
+                        'error': result.get('error'),
+                        'last_health': (result['database'].get('last_firewall_health')),
+                    }
                 return self.reply(200, result)
+            if self.command == 'GET' and parts == ['diagnostics']:
+                with g.lock:
+                    return self.reply(200, g.storage.diagnostics())
             if self.command == 'GET' and parts == ['events']:
                 with g.lock:
                     return self.reply(200, g.storage.events())
+            if self.command == 'GET' and parts == ['enforcement']:
+                query = parse_qs(url.query)
+                ip = (query.get('ip') or [None])[0]
+                limit = int((query.get('limit') or ['100'])[0])
+                with g.lock:
+                    return self.reply(200, g.storage.enforcement(ip=ip, limit=limit))
             data = {}
             if self.command in ('POST', 'PATCH'):
                 size = int(self.headers.get('Content-Length', '0'))
                 if size < 0 or size > 8192:
                     return self.reply(413, {'error': 'body too large'})
-                data = json.loads(self.rfile.read(size) or '{}')
+                try:
+                    data = json.loads(self.rfile.read(size) or b'{}')
+                except json.JSONDecodeError:
+                    return self.reply(400, {'error': 'invalid JSON'})
                 if not isinstance(data, dict):
                     raise ValueError('JSON object required')
             if self.command == 'POST' and parts == ['devices']:
+                if 'ip' not in data or 'name' not in data:
+                    raise ValueError('ip and name are required')
                 ip = g.register(data['ip'], data['name'], data.get('destinations', []),
-                                data.get('device_type', 'custom'), data.get('rate', 5))
+                                data.get('device_type', 'custom'), data.get('rate', 5),
+                                mac=data.get('mac'))
                 return self.reply(201, {'ip': ip})
             if len(parts) == 2 and parts[0] == 'devices' and self.command == 'PATCH':
                 if set(data) != {'name', 'destinations'}:

@@ -26,6 +26,7 @@ class FakePolicy:
         if self.fail:
             raise PolicyError('permission denied')
         self.installed = {ip:d['desired_tier'] for ip,d in devices.items()}
+        return {'table': 'fake', 'device_count': len(devices), 'verified': True}
 
 class GatewayTests(unittest.TestCase):
     def setUp(self):

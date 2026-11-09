@@ -131,7 +131,10 @@ class EnforcementAndRestartTests(unittest.TestCase):
             self.assertEqual(d2['previous_tier'], 'CAUTIOUS')
             self.assertTrue(d2.get('tier_changed_at'))
             rows = store.enforcement(ip=ip)
-            self.assertTrue(any(r['action'] == 'tier_changed' and r['result'] == 'ok' for r in rows))
+            self.assertTrue(any(r['action'] == 'tier_changed' and r['result'] == 'verified' for r in rows))
+            self.assertEqual(d2.get('enforcement_state'), 'verified')
+            self.assertEqual(d2.get('verified_tier'), 'TRUSTED')
+            self.assertEqual(d2.get('requested_tier'), 'TRUSTED')
             store.close()
 
             store2 = Storage(path, 'simulation')

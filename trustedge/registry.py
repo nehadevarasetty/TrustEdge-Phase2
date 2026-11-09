@@ -4,6 +4,7 @@ from ipaddress import IPv4Address
 from uuid import uuid4
 from .features import FEATURE_SCHEMA
 from .signatures import new_state
+from .storage import normalize_mac
 
 def ipv4(value):
     return str(IPv4Address(value))
@@ -21,22 +22,26 @@ def new_device(ip, name, destinations=(), device_type="custom", rate=5, mac=None
         raise ValueError("destinations must be a list of at most 32 IPv4 addresses")
     if not isinstance(rate, (int, float)) or isinstance(rate, bool) or not 0 < rate <= 10000:
         raise ValueError('rate must be positive and at most 10000')
-    if mac is not None:
-        if not isinstance(mac, str) or not 0 < len(mac) <= 32:
-            raise ValueError('mac must be a short string when provided')
+    mac = normalize_mac(mac)
     from .detection import CONTAMINATION
     if device_type not in CONTAMINATION:
         raise ValueError('unknown device_type')
     now = _utc_now()
+    device_id = uuid4().hex
     return dict(
         model_info=None, signature_state=new_state(), anomaly_streak=0, normal_streak=0,
         feature_schema=FEATURE_SCHEMA, rolling=[], detection_windows=0,
         device_type=device_type, rate=rate, ip=ip, name=name,
         destinations=sorted({ipv4(d) for d in destinations}),
-        epoch=uuid4().hex, trust=0.75, desired_tier='CAUTIOUS', applied_tier=None,
-        streak=0, candidate=None, baseline=[], generation=0, learning=True,
-        # Phase A identity / enrollment metadata (persisted in devices.state JSON).
+        # device_id is the stable identity; epoch remains the capture-generation token.
+        device_id=device_id, epoch=device_id, trust=0.75, desired_tier='CAUTIOUS',
+        applied_tier=None, streak=0, candidate=None, baseline=[], generation=0, learning=True,
         mac=mac, enrollment_status='enrolled', enrolled_at=now,
-        first_seen_at=None, last_seen_at=None,
+        first_seen_at=None, last_seen_at=None, previous_ips=[],
         previous_tier=None, tier_changed_at=None, tier_change_reason=None,
+        # Enforcement audit fields — applied/verified advance only after nft read-back.
+        requested_tier='CAUTIOUS', verified_tier=None,
+        enforcement_state='pending', last_policy_requested_at=None,
+        last_policy_verified_at=None, last_policy_verify=None,
+        last_enforcement_error=None,
     )
