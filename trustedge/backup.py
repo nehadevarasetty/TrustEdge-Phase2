@@ -111,3 +111,74 @@ def database_file_bytes(path: str) -> dict:
         out[suffix.lstrip('-')] = p.stat().st_size if p.exists() else 0
     out['total'] = sum(out.values())
     return out
+
+
+def backup_postgresql(database_url: str, dest_path: str) -> dict:
+    """Dump PostgreSQL with pg_dump into dest_path (custom or plain SQL by suffix).
+
+    Requires ``pg_dump`` on PATH. Never logs the URL (may contain a password).
+    """
+    import subprocess
+    import urllib.parse
+
+    dst = Path(dest_path)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if dst.exists():
+        dst.unlink()
+    # Normalize driver prefix for libpq.
+    url = database_url
+    if url.startswith('postgresql+psycopg://'):
+        url = 'postgresql://' + url[len('postgresql+psycopg://'):]
+    fmt = 'custom' if dst.suffix in ('.dump', '.backup', '.pgdump') else 'plain'
+    cmd = ['pg_dump', '--no-owner', '--no-acl', f'--format={fmt}', '--file', str(dst), url]
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, text=True)
+    except FileNotFoundError as exc:
+        raise RuntimeError('pg_dump not found on PATH') from exc
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(f'pg_dump failed: {exc.stderr[-500:] if exc.stderr else exc}') from exc
+    # Redact credentials from any stored metadata.
+    parsed = urllib.parse.urlparse(url)
+    safe_netloc = parsed.hostname or 'localhost'
+    if parsed.port:
+        safe_netloc = f'{safe_netloc}:{parsed.port}'
+    return {
+        'ok': dst.exists() and dst.stat().st_size > 0,
+        'path': str(dst.resolve()),
+        'bytes': dst.stat().st_size if dst.exists() else 0,
+        'format': fmt,
+        'target': f'{parsed.scheme}://{safe_netloc}{parsed.path}',
+        'backend': 'postgresql',
+    }
+
+
+def restore_postgresql(backup_path: str, database_url: str, *, create_empty: bool = False) -> dict:
+    """Restore a pg_dump into a *non-production* PostgreSQL database.
+
+    Refuses URLs that look like the live Pi compose service hostname without an
+    explicit TRUSTEDGE_ALLOW_PG_RESTORE=1 override.
+    """
+    import subprocess
+
+    if 'postgres' in database_url and '172.20.0.20' in database_url:
+        if os.environ.get('TRUSTEDGE_ALLOW_PG_RESTORE') != '1':
+            raise ValueError('refusing restore into lab compose postgres without TRUSTEDGE_ALLOW_PG_RESTORE=1')
+    src = Path(backup_path)
+    if not src.exists():
+        raise FileNotFoundError(backup_path)
+    url = database_url
+    if url.startswith('postgresql+psycopg://'):
+        url = 'postgresql://' + url[len('postgresql+psycopg://'):]
+    fmt = 'custom' if src.suffix in ('.dump', '.backup', '.pgdump') else 'plain'
+    if fmt == 'custom':
+        cmd = ['pg_restore', '--clean', '--if-exists', '--no-owner', '--no-acl',
+               f'--dbname={url}', str(src)]
+    else:
+        cmd = ['psql', url, '-v', 'ON_ERROR_STOP=1', '-f', str(src)]
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, text=True)
+    except FileNotFoundError as exc:
+        raise RuntimeError('pg_restore/psql not found on PATH') from exc
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(f'restore failed: {exc.stderr[-500:] if exc.stderr else exc}') from exc
+    return {'ok': True, 'path': str(src.resolve()), 'backend': 'postgresql', 'format': fmt}

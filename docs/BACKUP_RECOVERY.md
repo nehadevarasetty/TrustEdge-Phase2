@@ -1,7 +1,8 @@
-# TrustEdge SQLite backup and recovery
+# TrustEdge backup and recovery
 
-Local-only procedure for consistent SQLite backups of the lab/gateway database.
+Local-only procedure for consistent SQLite (and optional PostgreSQL) backups.
 Never run restore against the live Docker volume during testing.
+See also `docs/POSTGRESQL_ADMIN.md` for the PostgreSQL operational path.
 
 ## Principles
 
@@ -64,6 +65,21 @@ PY
 2. Compare `counts` for devices, models, windows, events, enforcement against the backup metadata.
 3. Open with `Storage(path, mode)` matching the recorded mode and inspect a known device IP.
 4. Only then consider promoting a validated copy — never by overwriting the live volume in place during drills.
+
+## PostgreSQL backup / restore
+
+```python
+import os
+from trustedge.backup import backup_postgresql, restore_postgresql
+
+meta = backup_postgresql(os.environ['TRUSTEDGE_DATABASE_URL'], '/tmp/te.dump')
+assert meta['ok']
+# Restore only into disposable DBs. Lab compose postgres requires:
+#   TRUSTEDGE_ALLOW_PG_RESTORE=1
+```
+
+Equivalent CLI: `pg_dump` / `pg_restore` (custom format) or `psql -f` (plain SQL).
+Never point restore at the live Pi database without an explicit cutover approval.
 
 ## Retention note
 

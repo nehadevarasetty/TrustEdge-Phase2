@@ -1,7 +1,7 @@
 import argparse
 import os
 import threading
-from .storage import Storage
+from .db.factory import open_storage
 from .policy import NftPolicy, SimulationPolicy, PolicyError
 from .service import Gateway
 from .collection import LiveCollector
@@ -11,7 +11,10 @@ def main():
     parser = argparse.ArgumentParser(description='Local TrustEdge gateway')
     parser.add_argument('--config', help='validated Pi gateway JSON; implies live mode')
     parser.add_argument('--mode', choices=['live', 'simulation'])
-    parser.add_argument('--database')
+    parser.add_argument('--database',
+                        help='SQLite path, or omit when TRUSTEDGE_DATABASE_URL is set')
+    parser.add_argument('--database-url', default=None,
+                        help='PostgreSQL URL (overrides SQLite path when set)')
     parser.add_argument('--lan')
     parser.add_argument('--wan')
     parser.add_argument('--subnet')
@@ -30,8 +33,9 @@ def main():
         args.lan, args.wan, args.subnet, args.dns = config.lan, config.wan, config.subnet, config.gateway
         args.port = config.api_port
         topology = dict(lan=config.lan, wan=config.wan, gateway=config.gateway, subnet=config.subnet)
-    if not args.mode or not args.database:
-        parser.error('provide --config, or both --mode and --database')
+    db_url = args.database_url or os.environ.get('TRUSTEDGE_DATABASE_URL', '').strip() or None
+    if not args.mode or (not args.database and not db_url):
+        parser.error('provide --config, or --mode with --database / TRUSTEDGE_DATABASE_URL')
     args.port = args.port or 8080
     bind = args.bind or os.environ.get('TRUSTEDGE_BIND', '127.0.0.1')
     lab_bind = os.environ.get('TRUSTEDGE_LAB_BIND', '') == '1'
@@ -48,7 +52,7 @@ def main():
     os.umask(0o077)
     policy = (NftPolicy(args.lan, args.subnet, args.dns, wan=args.wan, api_port=args.port)
               if args.mode == 'live' else SimulationPolicy())
-    storage = Storage(args.database, args.mode)
+    storage = open_storage(args.database, args.mode, database_url=db_url)
     gateway = Gateway(storage, policy)
     # Never begin capture or expose a ready service until startup policy is installed.
     gateway.reconcile()

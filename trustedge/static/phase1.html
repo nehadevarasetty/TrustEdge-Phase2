@@ -1486,6 +1486,10 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         Users
       </button>
+      <button onclick="showPage('admin',this)" id="nav-admin" style="display:none">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Administration
+      </button>
     </div>
 
     <div style="flex:1"></div>
@@ -1978,6 +1982,42 @@
     </div>
   </div>
 
+  <!-- ─── PAGE: ADMINISTRATION ─────────────────── -->
+  <div class="page" id="page-admin">
+    <div class="card mb-16">
+      <div class="card-title">Gateway &amp; database health</div>
+      <div id="admin-overview" style="font-size:13px;line-height:1.6;color:var(--muted)">Loading…</div>
+    </div>
+    <div class="card mb-16">
+      <div class="card-title">Change password</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Current</label>
+          <input id="admin-pw-current" type="password" style="width:160px">
+        </div>
+        <div class="form-group">
+          <label>New (≥12, mixed case + digit)</label>
+          <input id="admin-pw-new" type="password" style="width:180px">
+        </div>
+        <div class="form-group">
+          <label>&nbsp;</label>
+          <button class="btn btn-primary" onclick="changeAdminPassword()">Update</button>
+        </div>
+      </div>
+      <div id="admin-pw-msg" style="margin-top:8px;font-size:12px"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Sessions &amp; admin audit</div>
+      <div id="admin-profile" style="font-size:12px;margin-bottom:12px;color:var(--muted)"></div>
+      <button class="btn btn-ghost btn-sm" onclick="revokeMySessions()" style="margin-bottom:12px">Revoke all my sessions</button>
+      <div class="table-wrap">
+        <table class="table-sm">
+          <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Target</th><th>Result</th></tr></thead>
+          <tbody id="admin-audit-body"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 
   <div class="modal-overlay" id="modal-overlay">
     <div class="modal">
@@ -2051,7 +2091,10 @@
       sessionStorage.removeItem('te_user');
       sessionStorage.removeItem('te_role');
     }
-    function doLogout() {
+    async function doLogout() {
+      try {
+        if (_jwt) await fetch(API + '/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + _jwt, 'Content-Type': 'application/json' }, body: '{}' });
+      } catch (e) { /* ignore */ }
       _clearSession();
       location.reload();
     }
@@ -2063,6 +2106,8 @@
       // Users: admin only
       const navUsers = document.getElementById('nav-users');
       if (navUsers) navUsers.style.display = role === 'admin' ? '' : 'none';
+      const navAdmin = document.getElementById('nav-admin');
+      if (navAdmin) navAdmin.style.display = _uname ? '' : 'none';
       // Sidebar user info
       const su = document.getElementById('sidebar-user');
       if (su) su.style.display = _uname ? '' : 'none';
@@ -2160,6 +2205,7 @@
       traffic:   'Traffic Inspector',
       auditlog:  'Audit Log',
       users:     'User Management',
+      admin:     'Administration',
     };
 
     function showPage(name, btn) {
@@ -2177,6 +2223,7 @@
       if (name === 'traffic')   loadTraffic();
       if (name === 'auditlog')  loadAuditLog();
       if (name === 'users')     loadUsers();
+      if (name === 'admin')     loadAdminPage();
       if (name === 'attack')    { fetchLearningStatus(); renderAttackList(); }
       const url = new URL(window.location);
       url.searchParams.set('page', name);
@@ -4611,6 +4658,90 @@
         if (r.status === 'ok') { showToast(username + ' \u2192 ' + role,'toast-upgrade'); loadUsers(); }
         else alert(r.message||'Update failed.');
       } catch(e) { console.error(e); }
+    }
+
+    async function loadAdminPage() {
+      try {
+        const [ov, profile, audit] = await Promise.all([
+          apiFetch('/admin/overview'),
+          apiFetch('/admin/profile'),
+          apiFetch('/admin/audit?n=50'),
+        ]);
+        const el = document.getElementById('admin-overview');
+        if (el && ov.status === 'ok') {
+          const d = ov.data || {};
+          const db = d.database || {};
+          const c = db.counts || d.counts || {};
+          const tiers = d.tiers || {};
+          const dh = d.database_health || db.health || {};
+          const fw = d.firewall || {};
+          const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+          el.innerHTML =
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px">' +
+            '<div><div style="font-size:11px;color:var(--muted)">Devices</div><div style="font-size:20px;font-weight:700">' + esc(d.devices_total != null ? d.devices_total : c.devices) + '</div></div>' +
+            '<div><div style="font-size:11px;color:var(--muted)">TRUSTED</div><div style="font-size:20px;font-weight:700;color:var(--trusted)">' + esc(tiers.TRUSTED || 0) + '</div></div>' +
+            '<div><div style="font-size:11px;color:var(--muted)">CAUTIOUS</div><div style="font-size:20px;font-weight:700;color:var(--cautious)">' + esc(tiers.CAUTIOUS || 0) + '</div></div>' +
+            '<div><div style="font-size:11px;color:var(--muted)">QUARANTINED</div><div style="font-size:20px;font-weight:700;color:var(--quarantine)">' + esc(tiers.QUARANTINE || 0) + '</div></div>' +
+            '</div>' +
+            '<div>Backend: <b>' + esc(db.backend || 'sqlite') + '</b> · DB ok: <b>' + esc(dh.ok != null ? dh.ok : (db.integrity === 'ok')) + '</b> · ' +
+            'schema: ' + esc(db.schema_version) + ' · integrity: ' + esc(db.integrity) +
+            (dh.server_version ? (' · PG ' + esc(dh.server_version)) : '') + '</div>' +
+            '<div style="margin-top:6px">Gateway ready: ' + esc(d.gateway && d.gateway.ready) +
+            ' · Firewall: ' + esc((fw.last_health && fw.last_health.status) || (fw.ready ? 'ready' : 'n/a')) +
+            ' · Last backup: ' + esc((d.last_backup && d.last_backup.timestamp) || 'none') + '</div>';
+        }
+        const pe = document.getElementById('admin-profile');
+        if (pe && profile.status === 'ok') {
+          const p = profile.data || {};
+          const sessions = (p.sessions || []).filter(s => !s.revoked).length;
+          pe.textContent = 'Signed in as ' + (p.username || '') + ' (' + (p.role || '') + ') · active sessions: ' + sessions;
+        }
+        const tbody = document.getElementById('admin-audit-body');
+        if (tbody && audit.status === 'ok') {
+          const rows = audit.data || [];
+          if (!rows.length) tbody.innerHTML = '<tr><td colspan="5" class="empty">No admin audit entries.</td></tr>';
+          else tbody.innerHTML = rows.map(r =>
+            '<tr><td>' + fmtTs(r.timestamp) + '</td><td>' + (r.username || '') + '</td><td>' +
+            (r.action || '') + '</td><td>' + (r.target || '') + '</td><td>' + (r.result || '') + '</td></tr>'
+          ).join('');
+        }
+      } catch (e) { console.error('loadAdminPage', e); }
+    }
+    function diagBackend(d) {
+      return (d.diagnostics && d.diagnostics.backend) || 'sqlite';
+    }
+    async function changeAdminPassword() {
+      const current_password = document.getElementById('admin-pw-current').value;
+      const new_password = document.getElementById('admin-pw-new').value;
+      const msg = document.getElementById('admin-pw-msg');
+      try {
+        const r = await apiFetch('/admin/password', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ current_password, new_password }),
+        });
+        if (r.status === 'ok') {
+          msg.style.color = 'var(--trusted)';
+          msg.textContent = r.message || 'Password updated.';
+          document.getElementById('admin-pw-current').value = '';
+          document.getElementById('admin-pw-new').value = '';
+        } else {
+          msg.style.color = 'var(--quarantine)';
+          msg.textContent = r.message || 'Update failed.';
+        }
+      } catch (e) {
+        msg.style.color = 'var(--quarantine)';
+        msg.textContent = 'API error.';
+      }
+    }
+    async function revokeMySessions() {
+      if (!confirm('Revoke all sessions for your account? You will need to sign in again.')) return;
+      try {
+        const r = await apiFetch('/admin/sessions/revoke-all', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        if (r.status === 'ok') {
+          showToast('Sessions revoked', 'toast-downgrade');
+          doLogout();
+        } else alert(r.message || 'Revoke failed');
+      } catch (e) { console.error(e); }
     }
 
     // ── BOOTSTRAP ─────────────────────────────────────────────────────────────────

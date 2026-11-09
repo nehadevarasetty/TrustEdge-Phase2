@@ -22,7 +22,7 @@ PUBLIC = {('POST', 'auth/login'), ('GET', 'status')}
 VIEWER_GET_PREFIXES = (
     'devices', 'device-types', 'attack-types', 'events', 'traffic', 'topology',
     'cloud', 'status', 'ws', 'network-load', 'learning-status', 'auth',
-    'enforcement', 'diagnostics', 'audit-log',
+    'enforcement', 'diagnostics', 'audit-log', 'admin',
 )
 
 
@@ -80,14 +80,24 @@ def decode_token(token: str, secret: str) -> dict | None:
 
 
 def hash_password(password: str) -> str:
-    if not isinstance(password, str) or len(password) < 8:
-        raise ValueError('password must be at least 8 characters')
-    salt = secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac('sha256', password.encode(), salt, 260000)
-    return 'pbkdf2_sha256$260000$%s$%s' % (salt.hex(), digest.hex())
+    """Hash with Argon2id when available; PBKDF2 fallback for minimal installs."""
+    try:
+        from .admin_auth import hash_password as argon_hash
+        return argon_hash(password)
+    except Exception:
+        if not isinstance(password, str) or len(password) < 8:
+            raise ValueError('password must be at least 8 characters')
+        salt = secrets.token_bytes(16)
+        digest = hashlib.pbkdf2_hmac('sha256', password.encode(), salt, 260000)
+        return 'pbkdf2_sha256$260000$%s$%s' % (salt.hex(), digest.hex())
 
 
 def verify_password_hash(password: str, encoded: str) -> bool:
+    try:
+        from .admin_auth import verify_password
+        return verify_password(password, encoded)
+    except Exception:
+        pass
     try:
         algo, rounds, salt_hex, digest_hex = encoded.split('$', 3)
         if algo != 'pbkdf2_sha256':
@@ -136,9 +146,11 @@ def authorize(method: str, path_parts: list, bearer: str | None, secret: str):
     if payload is None:
         return False, 401, 'Invalid or expired token', None
     principal = {'username': payload['sub'], 'role': payload['role']}
-    # Any authenticated role may refresh its own session token.
-    if method == 'POST' and path_parts == ['auth', 'refresh']:
+    # Any authenticated role may refresh or logout its own session.
+    if method == 'POST' and path_parts in (['auth', 'refresh'], ['auth', 'logout']):
         return True, 200, '', principal
+    if method == 'POST' and path_parts == ['admin', 'password']:
+        return True, 200, '', principal  # any authenticated user may change own password
     if method in MUTATING and principal['role'] not in ('admin', 'operator'):
         return False, 403, 'Forbidden — admin or operator role required', principal
     if path_parts[:1] == ['users'] and principal['role'] != 'admin':

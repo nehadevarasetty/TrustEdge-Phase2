@@ -69,12 +69,23 @@ echo 1 > "/proc/sys/net/ipv4/conf/${LAN_IF}/proxy_arp" 2>/dev/null || true
 echo 1 > /proc/sys/net/ipv4/conf/all/forwarding 2>/dev/null || true
 
 echo "[lab-firewall] Starting Phase 2 gateway (live capture on ${LAN_IF})..."
-exec python -m trustedge \
-  --mode live \
-  --database "$DATABASE" \
-  --lan "$LAN_IF" \
-  --wan "$WAN_IF" \
-  --subnet "$SUBNET" \
-  --dns "$DNS_IP" \
-  --port "$PORT" \
+# Prefer PostgreSQL when TRUSTEDGE_DATABASE_URL is set (compose postgres overlay).
+# SQLite path remains available as migration/recovery source on the lab-db volume.
+ARGS=(
+  --mode live
+  --lan "$LAN_IF"
+  --wan "$WAN_IF"
+  --subnet "$SUBNET"
+  --dns "$DNS_IP"
+  --port "$PORT"
   --bind 0.0.0.0
+)
+if [[ -n "${TRUSTEDGE_DATABASE_URL:-}" ]]; then
+  echo "[lab-firewall] Using TRUSTEDGE_DATABASE_URL (PostgreSQL)"
+  ARGS+=(--database-url "$TRUSTEDGE_DATABASE_URL")
+  # Keep SQLite path for optional offline tools; not used as operational store.
+  ARGS+=(--database "$DATABASE")
+else
+  ARGS+=(--database "$DATABASE")
+fi
+exec python -m trustedge "${ARGS[@]}"

@@ -11,6 +11,7 @@ Read in this order:
 3. [Pi deployment](docs/PI_DEPLOYMENT.md): configuration and deployment files; use when hardware arrives.
 4. [Local dashboard](docs/DASHBOARD.md): seven console areas and an explicit simulation demo.
 5. [README](README.md): API endpoints, local simulation and test commands.
+6. [PostgreSQL + administrator system](docs/POSTGRESQL_ADMIN.md): optional self-hosted Postgres, Alembic, SQLite migration utility, admin bootstrap (local only — no Pi cutover).
 
 ## Work without hardware
 

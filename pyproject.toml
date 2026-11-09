@@ -6,10 +6,24 @@ build-backend = "setuptools.build_meta"
 name = "trustedge"
 version = "0.1.0"
 requires-python = ">=3.10,<3.14"
-dependencies = ["numpy>=1.24,<3", "scikit-learn==1.6.1", "joblib>=1.2,<2", "scapy>=2.5,<3"]
+dependencies = [
+    "numpy>=1.24,<3",
+    "scikit-learn==1.6.1",
+    "joblib>=1.2,<2",
+    "scapy>=2.5,<3",
+    "SQLAlchemy>=2.0,<2.1",
+    "alembic>=1.13,<2",
+    "psycopg[binary]>=3.1,<4",
+    "argon2-cffi>=23,<26",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7,<9"]
 
 [project.scripts]
 trustedge = "trustedge.__main__:main"
+trustedge-bootstrap-admin = "trustedge.bootstrap_admin:main"
+trustedge-migrate-sqlite-to-pg = "trustedge.migrate_sqlite_to_pg:main"
 
 [tool.setuptools.packages.find]
 include = ["trustedge*"]

@@ -70,6 +70,8 @@ For all seven dashboard pages, access details, and troubleshooting, see the [das
 
 For Phase 1-style multi-container evaluation on this machine, see [`lab/README.md`](lab/README.md). The lab runs the Phase 2 backend with Phase 1 LAN/WAN device containers. It does not replace Pi deployment and does not enable cloud telemetry.
 
+Optional local PostgreSQL (administrator auth, Alembic migrations, SQLite→PG migration utility): see [`docs/POSTGRESQL_ADMIN.md`](docs/POSTGRESQL_ADMIN.md). Default operation remains SQLite until `TRUSTEDGE_DATABASE_URL` is set. Do not cut over the live Pi database without a separate approval.
+
 ## Raspberry Pi deployment
 
 Deployment is prepared for a Pi 4/5 with built-in Ethernet WAN and a USB Ethernet LAN. Phase A software runs local-first on the Pi (SQLite + nftables + Phase 1 dashboard) with **no TrustEdge cloud telemetry**. See [Phase A software release](docs/PHASE_A_SOFTWARE_RELEASE.md) for architecture, telemetry removal, schema, backup/restore, and what remains for physical IoT commissioning. See also [the deployment guide](docs/PI_DEPLOYMENT.md).

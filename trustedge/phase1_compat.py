@@ -554,30 +554,74 @@ def handle(server, method, path, query, body, bearer):
     if not allowed:
         return err(message, status)
 
+    # Enforce session revocation (jti) on every authenticated request.
+    if principal is not None and bearer:
+        from . import admin_auth as _admin_auth
+        decoded = _admin_auth.decode_session(g.storage, bearer, secret)
+        if decoded is None:
+            return err('session revoked or expired', 401)
+        principal = decoded
+
     if method == 'POST' and parts == ['auth', 'login']:
+        from . import admin_auth
         username = (body.get('username') or '').strip()
         password = body.get('password') or ''
+        client_ip = body.get('client_ip')  # optional; proxies may omit
         if not username or not password:
             return err('username and password are required', 400)
         if g.storage.user_count() == 0:
             return err(
-                'no Phase 1 users configured; set TRUSTEDGE_ADMIN_PASSWORD and restart',
+                'no administrators configured; run bootstrap-admin or set TRUSTEDGE_ADMIN_PASSWORD',
                 503)
+        if not admin_auth.login_allowed(g.storage, username):
+            return err('too many failed login attempts; try again later', 429)
         user = g.storage.get_user(username)
         if not user or not phase1_auth.verify_password_hash(password, user['password_hash']):
+            if hasattr(g.storage, 'record_login_attempt'):
+                with g.storage.transaction():
+                    g.storage.record_login_attempt(username, client_ip, False, 'invalid')
             return err('Invalid username or password', 401)
-        token = phase1_auth.make_token(user['username'], user['role'], secret)
-        return ok({'token': token, 'username': user['username'], 'role': user['role']},
+        if admin_auth.needs_rehash(user['password_hash']) and hasattr(g.storage, 'update_password_hash'):
+            try:
+                g.storage.update_password_hash(username, admin_auth.hash_password(password))
+            except ValueError:
+                pass  # keep legacy hash if password policy blocks rehash
+        token, jti, exp = admin_auth.issue_session(
+            g.storage, user['username'], user['role'], secret, client_ip=client_ip)
+        if hasattr(g.storage, 'record_login_attempt'):
+            with g.storage.transaction():
+                g.storage.record_login_attempt(username, client_ip, True, 'ok')
+                if hasattr(g.storage, 'record_admin_audit'):
+                    g.storage.record_admin_audit(username, 'login', result='ok')
+        return ok({'token': token, 'username': user['username'], 'role': user['role'],
+                   'jti': jti, 'expires_at': exp},
                   msg='Login successful')
 
     if method == 'POST' and parts == ['auth', 'refresh']:
+        from . import admin_auth
         # Principal already validated by authorize(); mint a fresh expiry so the
         # dashboard can stay connected without forcing a full page reload.
         if principal is None:
             return err('authentication required', 401)
-        token = phase1_auth.make_token(principal['username'], principal['role'], secret)
-        return ok({'token': token, 'username': principal['username'], 'role': principal['role']},
+        token, jti, exp = admin_auth.issue_session(
+            g.storage, principal['username'], principal['role'], secret)
+        return ok({'token': token, 'username': principal['username'], 'role': principal['role'],
+                   'jti': jti, 'expires_at': exp},
                   msg='Token refreshed')
+
+    if method == 'POST' and parts == ['auth', 'logout']:
+        from . import admin_auth
+        if principal is None:
+            return err('authentication required', 401)
+        # Revoke jti from bearer if present
+        payload = phase1_auth.decode_token(bearer or '', secret) if bearer else None
+        jti = (payload or {}).get('jti') or principal.get('jti')
+        if jti and hasattr(g.storage, 'revoke_auth_session'):
+            with g.storage.transaction():
+                g.storage.revoke_auth_session(jti)
+                if hasattr(g.storage, 'record_admin_audit'):
+                    g.storage.record_admin_audit(principal['username'], 'logout', result='ok')
+        return ok(msg='Logged out')
 
     if method == 'GET' and parts == ['auth', 'session']:
         # Authenticated liveness probe for the dashboard heartbeat. Unlike GET /status
@@ -907,6 +951,104 @@ def handle(server, method, path, query, body, bearer):
             if not g.storage.update_user_role(username, role):
                 return err(f"User '{username}' not found", 404)
             return ok({'username': username, 'role': role}, msg=f"User '{username}' updated")
+
+        # ---- Administrator management API (auth required; admin role for mutations) ----
+        if method == 'GET' and parts == ['admin', 'overview']:
+            devices = [d for d in g.storage.devices().values() if not d.get('deleting')]
+            tiers = {'TRUSTED': 0, 'CAUTIOUS': 0, 'QUARANTINE': 0}
+            for d in devices:
+                t = d.get('desired_tier') or 'CAUTIOUS'
+                tiers[t] = tiers.get(t, 0) + 1
+            diag = g.storage.diagnostics()
+            status = g.status()
+            enf = g.storage.enforcement(limit=20)
+            failures = [e for e in enf if e.get('result') == 'failed'][:5]
+            events = g.storage.events(
+                actions=('tier_changed', 'enforcement_failed', 'detection_failed'), limit=10)
+            db_health = diag.get('database_health') or {
+                'ok': diag.get('integrity') == 'ok',
+                'backend': diag.get('backend') or 'sqlite',
+                'server_version': None,
+            }
+            return ok({
+                'gateway': {'ready': status.get('ready'), 'error': status.get('error'),
+                            'mode': server.mode},
+                'database': {
+                    'backend': diag.get('backend') or 'sqlite',
+                    'schema_version': diag.get('schema_version'),
+                    'integrity': diag.get('integrity'),
+                    'counts': diag.get('counts'),
+                    'health': db_health,
+                },
+                'database_health': db_health,
+                'firewall': {
+                    'ready': bool(status.get('ready')),
+                    'error': status.get('error'),
+                    'last_health': diag.get('last_firewall_health'),
+                },
+                'devices_total': len(devices),
+                'tiers': tiers,
+                'recent_enforcement_failures': failures,
+                'recent_security_events': events,
+                'last_backup': g.storage.last_backup() if hasattr(g.storage, 'last_backup') else None,
+            })
+
+        if method == 'GET' and parts == ['admin', 'profile']:
+            if principal is None:
+                return err('authentication required', 401)
+            user = g.storage.get_user(principal['username'])
+            sessions = (g.storage.list_auth_sessions(principal['username'])
+                        if hasattr(g.storage, 'list_auth_sessions') else [])
+            return ok({
+                'username': principal['username'],
+                'role': principal['role'],
+                'created_at': (user or {}).get('created_at'),
+                'sessions': sessions,
+            })
+
+        if method == 'POST' and parts == ['admin', 'password']:
+            from . import admin_auth
+            if principal is None:
+                return err('authentication required', 401)
+            current = body.get('current_password') or ''
+            new = body.get('new_password') or ''
+            user = g.storage.get_user(principal['username'])
+            if not user or not phase1_auth.verify_password_hash(current, user['password_hash']):
+                return err('current password incorrect', 401)
+            if not admin_auth.strong_password_ok(new):
+                return err('new password must be ≥12 chars with upper, lower, digit', 400)
+            g.storage.update_password_hash(principal['username'], admin_auth.hash_password(new))
+            if hasattr(g.storage, 'revoke_all_sessions'):
+                with g.storage.transaction():
+                    g.storage.revoke_all_sessions(principal['username'])
+                    if hasattr(g.storage, 'record_admin_audit'):
+                        g.storage.record_admin_audit(
+                            principal['username'], 'password_change', result='ok')
+            return ok(msg='password updated; sessions revoked')
+
+        if method == 'POST' and parts == ['admin', 'sessions', 'revoke-all']:
+            if principal is None or principal['role'] != 'admin':
+                return err('admin role required', 403)
+            if hasattr(g.storage, 'revoke_all_sessions'):
+                with g.storage.transaction():
+                    g.storage.revoke_all_sessions(principal['username'])
+            return ok(msg='all sessions revoked')
+
+        if method == 'GET' and parts == ['admin', 'audit']:
+            if principal is None or principal['role'] != 'admin':
+                return err('admin role required', 403)
+            n = min(int((query.get('n') or ['100'])[0]), 500)
+            if hasattr(g.storage, 'admin_audit'):
+                return ok(g.storage.admin_audit(limit=n))
+            return ok([])
+
+        if method == 'GET' and parts == ['admin', 'trust-history']:
+            n = min(int((query.get('n') or ['100'])[0]), 500)
+            ip = (query.get('ip') or [None])[0]
+            rows = g.storage.events(actions=('tier_changed',), limit=n)
+            if ip:
+                rows = [r for r in rows if r.get('ip') == ip]
+            return ok(rows)
 
         return err('unknown Phase 1 compatibility endpoint', 404)
     except DetectionError as exc:

@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 # Retention bounds (rows). Tuned for Pi SD-card wear vs operator visibility.
 WINDOWS_PER_DEVICE = 300
@@ -151,6 +151,52 @@ class Storage:
                 self.db.execute(
                     "INSERT OR REPLACE INTO device_mac(mac,ip,device_id,updated_at) VALUES (?,?,?,?)",
                     (mac, ip, device_id, _utc_now()))
+            self.set_meta('schema_version', '3')
+            self.set_meta('schema_migrated_at', _utc_now())
+            self.db.commit()
+            version = 3
+        if version < 4:
+            self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS authentication_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                jti TEXT NOT NULL UNIQUE,
+                username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+                role TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                expires_at TEXT NOT NULL,
+                revoked_at TEXT,
+                client_ip TEXT,
+                user_agent TEXT
+            );
+            CREATE INDEX IF NOT EXISTS auth_sessions_user ON authentication_sessions(username);
+            CREATE TABLE IF NOT EXISTS administrative_audit_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                username TEXT,
+                action TEXT NOT NULL,
+                target TEXT,
+                detail TEXT,
+                result TEXT NOT NULL DEFAULT 'ok'
+            );
+            CREATE INDEX IF NOT EXISTS admin_audit_id ON administrative_audit_logs(id DESC);
+            CREATE TABLE IF NOT EXISTS login_attempts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                username TEXT,
+                client_ip TEXT,
+                success INTEGER NOT NULL DEFAULT 0,
+                detail TEXT
+            );
+            CREATE INDEX IF NOT EXISTS login_attempts_user_ts ON login_attempts(username, ts);
+            CREATE TABLE IF NOT EXISTS backup_records (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                path TEXT NOT NULL,
+                backend TEXT NOT NULL DEFAULT 'sqlite',
+                ok INTEGER NOT NULL DEFAULT 0,
+                detail TEXT
+            );
+            """)
             self.set_meta('schema_version', str(SCHEMA_VERSION))
             self.set_meta('schema_migrated_at', _utc_now())
             self.db.commit()
@@ -444,6 +490,7 @@ class Storage:
         last_fw = self.latest_health('firewall', limit=1)
         return {
             'path': str(path),
+            'backend': 'sqlite',
             'schema_version': self.get_meta('schema_version'),
             'mode': self.get_meta('mode'),
             'integrity': self.integrity_check(),
@@ -459,6 +506,11 @@ class Storage:
                 'enforcement_total': ENFORCEMENT_TOTAL,
             },
             'last_firewall_health': last_fw[0] if last_fw else None,
+            'database_health': {
+                'ok': self.integrity_check() == 'ok',
+                'backend': 'sqlite',
+                'server_version': None,
+            },
         }
 
     def user_count(self):
@@ -503,6 +555,13 @@ class Storage:
             cur = self.db.execute('UPDATE users SET role=? WHERE username=?', (role, username))
         return cur.rowcount > 0
 
+    def update_password_hash(self, username, password_hash):
+        with self.transaction():
+            cur = self.db.execute(
+                'UPDATE users SET password_hash=? WHERE username=?',
+                (password_hash, username))
+        return cur.rowcount > 0
+
     def get_meta(self, key, default=None):
         row = self.db.execute('SELECT value FROM metadata WHERE key=?', (key,)).fetchone()
         return row[0] if row else default
@@ -514,6 +573,95 @@ class Storage:
 
     def delete_meta(self, key):
         self.db.execute('DELETE FROM metadata WHERE key=?', (key,))
+
+    def record_admin_audit(self, username, action, target=None, detail=None, result='ok'):
+        self.db.execute(
+            'INSERT INTO administrative_audit_logs(username,action,target,detail,result) '
+            'VALUES (?,?,?,?,?)',
+            (username, action, target, json.dumps(detail) if detail is not None else None, result))
+
+    def record_login_attempt(self, username, client_ip, success, detail=None):
+        self.db.execute(
+            'INSERT INTO login_attempts(username,client_ip,success,detail) VALUES (?,?,?,?)',
+            (username, client_ip, 1 if success else 0, detail))
+
+    def recent_failed_logins(self, username, since: datetime) -> int:
+        since_s = since.astimezone(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
+        row = self.db.execute(
+            'SELECT COUNT(*) FROM login_attempts WHERE username=? AND success=0 AND ts>=?',
+            (username, since_s)).fetchone()
+        return row[0] if row else 0
+
+    def create_auth_session(self, jti, username, role, expires_at, client_ip=None, user_agent=None):
+        if isinstance(expires_at, datetime):
+            expires_at = expires_at.astimezone(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
+        self.db.execute(
+            'INSERT INTO authentication_sessions'
+            '(jti,username,role,expires_at,client_ip,user_agent) VALUES (?,?,?,?,?,?)',
+            (jti, username, role, expires_at, client_ip, user_agent))
+
+    def revoke_auth_session(self, jti):
+        self.db.execute(
+            'UPDATE authentication_sessions SET revoked_at=? WHERE jti=?',
+            (_utc_now(), jti))
+
+    def revoke_all_sessions(self, username):
+        self.db.execute(
+            'UPDATE authentication_sessions SET revoked_at=? '
+            'WHERE username=? AND revoked_at IS NULL',
+            (_utc_now(), username))
+
+    def session_revoked(self, jti) -> bool:
+        row = self.db.execute(
+            'SELECT revoked_at FROM authentication_sessions WHERE jti=?', (jti,)).fetchone()
+        return bool(row and row[0])
+
+    def list_auth_sessions(self, username, limit=50):
+        limit = max(1, min(int(limit), 200))
+        rows = self.db.execute(
+            'SELECT id,jti,role,created_at,expires_at,revoked_at,client_ip '
+            'FROM authentication_sessions WHERE username=? ORDER BY id DESC LIMIT ?',
+            (username, limit)).fetchall()
+        return [dict(id=r[0], jti=r[1], role=r[2], created_at=r[3], expires_at=r[4],
+                     revoked=bool(r[5]), client_ip=r[6]) for r in rows]
+
+    def admin_audit(self, limit=100):
+        limit = max(1, min(int(limit), 500))
+        rows = self.db.execute(
+            'SELECT id,ts,username,action,target,detail,result '
+            'FROM administrative_audit_logs ORDER BY id DESC LIMIT ?', (limit,)).fetchall()
+        out = []
+        for r in rows:
+            detail = r[5]
+            if detail:
+                try:
+                    detail = json.loads(detail)
+                except json.JSONDecodeError:
+                    pass
+            out.append(dict(id=r[0], timestamp=r[1], username=r[2], action=r[3],
+                            target=r[4], detail=detail, result=r[6]))
+        return out
+
+    def record_backup(self, path, ok, detail=None):
+        with self.transaction():
+            self.db.execute(
+                'INSERT INTO backup_records(path,backend,ok,detail) VALUES (?,?,?,?)',
+                (path, 'sqlite', 1 if ok else 0,
+                 json.dumps(detail) if detail is not None else None))
+
+    def last_backup(self):
+        row = self.db.execute(
+            'SELECT id,ts,path,ok,detail FROM backup_records ORDER BY id DESC LIMIT 1'
+        ).fetchone()
+        if not row:
+            return None
+        detail = row[4]
+        if detail:
+            try:
+                detail = json.loads(detail)
+            except json.JSONDecodeError:
+                pass
+        return dict(id=row[0], timestamp=row[1], path=row[2], ok=bool(row[3]), detail=detail)
 
     def close(self):
         self.db.close()
