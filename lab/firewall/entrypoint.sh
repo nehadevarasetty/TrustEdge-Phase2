@@ -69,8 +69,7 @@ echo 1 > "/proc/sys/net/ipv4/conf/${LAN_IF}/proxy_arp" 2>/dev/null || true
 echo 1 > /proc/sys/net/ipv4/conf/all/forwarding 2>/dev/null || true
 
 echo "[lab-firewall] Starting Phase 2 gateway (live capture on ${LAN_IF})..."
-# Prefer PostgreSQL when TRUSTEDGE_DATABASE_URL is set (compose postgres overlay).
-# SQLite path remains available as migration/recovery source on the lab-db volume.
+# Production path requires PostgreSQL. SQLite path on lab-db is migration/rollback only.
 ARGS=(
   --mode live
   --lan "$LAN_IF"
@@ -80,12 +79,32 @@ ARGS=(
   --port "$PORT"
   --bind 0.0.0.0
 )
-if [[ -n "${TRUSTEDGE_DATABASE_URL:-}" ]]; then
-  echo "[lab-firewall] Using TRUSTEDGE_DATABASE_URL (PostgreSQL)"
-  ARGS+=(--database-url "$TRUSTEDGE_DATABASE_URL")
-  # Keep SQLite path for optional offline tools; not used as operational store.
-  ARGS+=(--database "$DATABASE")
-else
-  ARGS+=(--database "$DATABASE")
+if [[ -z "${TRUSTEDGE_DATABASE_URL:-}" ]]; then
+  echo "[lab-firewall] REFUSING: TRUSTEDGE_DATABASE_URL is required (no silent SQLite fallback)" >&2
+  exit 1
 fi
+echo "[lab-firewall] Using TRUSTEDGE_DATABASE_URL (PostgreSQL)"
+# Wait briefly for Postgres after depends_on healthy (restart races).
+for i in $(seq 1 30); do
+  if python - <<'PY'
+import os, sys
+from sqlalchemy import create_engine, text
+url = os.environ["TRUSTEDGE_DATABASE_URL"]
+if url.startswith("postgresql://") and "+psycopg" not in url:
+    url = "postgresql+psycopg://" + url[len("postgresql://"):]
+try:
+    with create_engine(url, pool_pre_ping=True).connect() as c:
+        c.execute(text("SELECT 1"))
+except Exception as e:
+    print(e, file=sys.stderr)
+    sys.exit(1)
+PY
+  then
+    break
+  fi
+  echo "[lab-firewall] waiting for PostgreSQL ($i/30)..."
+  sleep 2
+done
+ARGS+=(--database-url "$TRUSTEDGE_DATABASE_URL")
+ARGS+=(--database "$DATABASE")
 exec python -m trustedge "${ARGS[@]}"

@@ -196,8 +196,14 @@ class Phase1CompatTests(unittest.TestCase):
         self.assertGreater(load['data']['total_packets'], 0)
         self.assertEqual(load['data']['host_nic'], 'unavailable')
 
-        code, status = self.call('/p1/status')
-        self.assertIn(IP, status['data'].get('attacks_running') or [])
+        code, overview = self.call('/p1/admin/overview', token=token)
+        self.assertEqual(code, 200)
+        # Attack state is visible to authenticated admins, not on public /status.
+        code_pub, status = self.call('/p1/status')
+        self.assertEqual(code_pub, 200)
+        self.assertNotIn('attacks_running', status['data'])
+        self.assertNotIn('database', status['data'])
+        _ = overview  # overview remains available for authenticated diagnostics
 
         # Stop cleans runner state.
         code, payload = self.call(f'/p1/devices/{IP}/attack', 'DELETE', token=token)

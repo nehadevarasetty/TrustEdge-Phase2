@@ -326,13 +326,13 @@ class AuthAndApiHardeningTests(unittest.TestCase):
 
         code, status = self._p1('/status')
         self.assertEqual(code, 200)
-        self.assertEqual(status['data']['database']['schema_version'], str(SCHEMA_VERSION))
-        self.assertIn('diagnostics', status['data']['database'])
-        self.assertIs(status['data']['cloud_api_ok'], False)
+        self.assertEqual(status['data'].get('cloud_telemetry'), 'disabled')
+        self.assertNotIn('database', status['data'])
 
         code, diag = self._p1('/diagnostics', token=self.token)
         self.assertEqual(code, 200)
         self.assertEqual(diag['data']['database']['integrity'], 'ok')
+        self.assertEqual(diag['data']['database']['schema_version'], str(SCHEMA_VERSION))
 
 
 class RetentionAndBackupTests(unittest.TestCase):

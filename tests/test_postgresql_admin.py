@@ -39,6 +39,7 @@ def _wipe_pg():
     try:
         with store.transaction():
             for table in (
+                'migration_import_keys',
                 'backup_records', 'login_attempts', 'administrative_audit_logs',
                 'authentication_sessions', 'security_alerts', 'trust_history',
                 'enforcement_events', 'detection_events', 'feature_windows',
@@ -276,6 +277,16 @@ class AdminApiCompatTests(unittest.TestCase):
     def test_unauthenticated_devices_rejected(self):
         code, body = handle(self.server, 'GET', '/devices', {}, None, None)
         self.assertEqual(code, 401)
+
+    def test_public_status_has_no_database_details(self):
+        code, body = handle(self.server, 'GET', '/status', {}, None, None)
+        self.assertEqual(code, 200)
+        data = body['data']
+        self.assertNotIn('database', data)
+        self.assertNotIn('diagnostics', data)
+        self.assertNotIn('health', data)
+        self.assertIn('ready', data)
+        self.assertEqual(data.get('cloud_telemetry'), 'disabled')
 
     def test_login_and_admin_overview(self):
         token = self._login()

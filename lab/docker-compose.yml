@@ -93,22 +93,79 @@ services:
       - TRUSTEDGE_DNS_IP=172.21.0.12
       # Lab-only wall-clock acceleration of real capture windows (Phase 1 default remains 60s).
       - TRUSTEDGE_WINDOW_SECONDS=${TRUSTEDGE_WINDOW_SECONDS:-5}
+      # Production path: PostgreSQL is the operational store (no silent SQLite fallback).
+      - TRUSTEDGE_DATABASE_URL=postgresql+psycopg://${TRUSTEDGE_PG_USER:-trustedge}:${TRUSTEDGE_PG_PASSWORD}@postgres:5432/${TRUSTEDGE_PG_DB:-trustedge}
+      - TRUSTEDGE_DB_POOL_SIZE=${TRUSTEDGE_DB_POOL_SIZE:-3}
+      - TRUSTEDGE_DB_MAX_OVERFLOW=${TRUSTEDGE_DB_MAX_OVERFLOW:-2}
+      - TRUSTEDGE_DB_CONNECT_TIMEOUT=${TRUSTEDGE_DB_CONNECT_TIMEOUT:-10}
+      # SQLite path retained on lab-db as migration/rollback source only.
+      - TRUSTEDGE_DATABASE=/var/lib/trustedge/lab.sqlite
     volumes:
       - lab-db:/var/lib/trustedge
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+        reservations:
+          memory: 256M
     healthcheck:
       # /status requires auth; 401 means the API process is listening.
       test: ["CMD-SHELL", "code=$$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/status || true); echo $$code | grep -Eq '401|200'"]
       interval: 5s
       timeout: 3s
       retries: 18
-      start_period: 15s
+      start_period: 25s
     depends_on:
+      postgres:
+        condition: service_healthy
       webserver:
         condition: service_started
       wan-sink:
         condition: service_started
       dns:
         condition: service_started
+
+  postgres:
+    image: postgres:16-bookworm
+    container_name: trustedge-lab-postgres
+    hostname: postgres
+    environment:
+      POSTGRES_DB: ${TRUSTEDGE_PG_DB:-trustedge}
+      POSTGRES_USER: ${TRUSTEDGE_PG_USER:-trustedge}
+      POSTGRES_PASSWORD: ${TRUSTEDGE_PG_PASSWORD:?set TRUSTEDGE_PG_PASSWORD}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    command:
+      - postgres
+      - -c
+      - max_connections=40
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - effective_cache_size=512MB
+      - -c
+      - log_min_duration_statement=1000
+    volumes:
+      - lab-pg-data:/var/lib/postgresql/data
+    networks:
+      lan:
+        ipv4_address: 172.20.0.20
+        aliases: [postgres, trustedge-db]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${TRUSTEDGE_PG_USER:-trustedge} -d ${TRUSTEDGE_PG_DB:-trustedge}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    # No host port publish — private Docker network only.
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 128M
 
   laptop:
     <<: *device-common
@@ -210,3 +267,4 @@ services:
 
 volumes:
   lab-db:
+  lab-pg-data:

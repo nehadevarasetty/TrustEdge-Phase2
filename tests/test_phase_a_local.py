@@ -42,15 +42,19 @@ class TelemetryDisabledTests(unittest.TestCase):
         self.assertEqual(payload['data'], [])
 
     def test_status_reports_cloud_disabled_and_db_health(self):
+        # Public /status is readiness-only (no DB paths/counts/diagnostics).
         code, payload = handle(self.server, 'GET', '/status', {}, {}, None)
         self.assertEqual(code, 200)
         data = payload['data']
-        self.assertIs(data['cloud_api_ok'], False)
         self.assertEqual(data.get('cloud_telemetry'), 'disabled')
-        self.assertEqual(data['database']['schema_version'], str(SCHEMA_VERSION))
-        self.assertEqual(data['database']['integrity'], 'ok')
-        self.assertIn('health', data)
-        self.assertIn('firewall', data)
+        self.assertIn('ready', data)
+        self.assertNotIn('database', data)
+        self.assertNotIn('health', data)
+        # Full diagnostics require authentication.
+        code2, diag = handle(self.server, 'GET', '/diagnostics', {}, {}, self.token)
+        self.assertEqual(code2, 200)
+        self.assertEqual(diag['data']['database']['schema_version'], str(SCHEMA_VERSION))
+        self.assertEqual(diag['data']['database']['integrity'], 'ok')
 
     def test_phase1_html_has_no_cdn_or_google_fonts(self):
         html = Path('trustedge/static/phase1.html').read_text(encoding='utf-8')

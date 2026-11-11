@@ -238,3 +238,15 @@ class BackupRecord(Base):
     backend: Mapped[str] = mapped_column(String(32), default='postgresql')
     ok: Mapped[bool] = mapped_column(Boolean, default=False)
     detail: Mapped[dict | None] = mapped_column(JsonType)
+
+
+class MigrationImportKey(Base):
+    """Idempotency ledger for SQLite→PG migration (entity + source row id)."""
+    __tablename__ = 'migration_import_keys'
+    __table_args__ = (Index('ix_mig_keys_entity', 'entity'),)
+
+    entity: Mapped[str] = mapped_column(String(32), primary_key=True)
+    source_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    dest_id: Mapped[int | None] = mapped_column(BigInteger)
+    imported_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now())

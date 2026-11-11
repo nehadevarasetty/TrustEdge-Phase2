@@ -240,7 +240,11 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(code, payload)
 
     def phase1_websocket(self):
-        """Minimal Phase 1-compatible WS that pushes device snapshots (window_end)."""
+        """Minimal Phase 1-compatible WS that pushes device snapshots (window_end).
+
+        Requires a valid, non-revoked admin JWT (signature + expiry + jti). Re-checks
+        revocation periodically so logout/password-change terminate live sockets.
+        """
         if self.command != 'GET':
             return self.reply(405, {'status': 'error', 'message': 'WebSocket upgrade requires GET'})
         key = self.headers.get('Sec-WebSocket-Key')
@@ -248,15 +252,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {'status': 'error', 'message': 'expected WebSocket upgrade'})
         header = self.headers.get('Authorization', '')
         bearer = header[7:] if header.startswith('Bearer ') else None
-        # Browsers cannot set Authorization on WebSocket; accept token query ?token=
+        # Browsers cannot set Authorization on WebSocket; accept JWT via ?token=
+        # (must still be a session JWT — gateway API token is rejected).
         url = urlsplit(self.path)
         query = parse_qs(url.query)
         if not bearer:
             token_values = query.get('token') or []
             bearer = token_values[0] if token_values else None
         secret = phase1_auth.jwt_secret(self.server.token)
-        if not bearer or phase1_auth.decode_token(bearer, secret) is None:
-            return self.reply(401, {'status': 'error', 'message': 'Invalid or expired token'})
+        from . import admin_auth
+        session = admin_auth.decode_session(self.server.gateway.storage, bearer or '', secret)
+        if session is None:
+            return self.reply(401, {'status': 'error', 'message': 'Invalid, expired, or revoked token'})
+        # Reject using the gateway service token as a WebSocket credential.
+        if hmac.compare_digest((bearer or '').encode(), self.server.token.encode()):
+            return self.reply(401, {'status': 'error', 'message': 'administrator session required'})
         accept = base64.b64encode(
             hashlib.sha1((key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').encode()).digest()
         ).decode()
@@ -266,8 +276,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Sec-WebSocket-Accept', accept)
         self.end_headers()
         self.connection.settimeout(30)
+        last_auth_check = time.monotonic()
         try:
             while True:
+                # Re-validate jti at least every 5s so revoke takes effect mid-stream.
+                if time.monotonic() - last_auth_check >= 5:
+                    if admin_auth.decode_session(
+                            self.server.gateway.storage, bearer or '', secret) is None:
+                        return
+                    last_auth_check = time.monotonic()
                 payload = json.dumps({
                     'type': 'window_end',
                     'data': phase1_compat.device_snapshot(self.server.gateway, self.server),
@@ -276,7 +293,6 @@ class Handler(BaseHTTPRequestHandler):
                     bytes([0x81, 126]) + struct.pack('!H', len(payload)))
                 self.wfile.write(header_bytes + payload)
                 self.wfile.flush()
-                # Drain client frames (ping/close) without blocking the poll cadence forever.
                 deadline = time.monotonic() + 5
                 while time.monotonic() < deadline:
                     remaining = max(0.1, deadline - time.monotonic())

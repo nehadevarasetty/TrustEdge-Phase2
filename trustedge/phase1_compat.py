@@ -635,62 +635,16 @@ def handle(server, method, path, query, body, bearer):
         }, msg='Session valid')
 
     if method == 'GET' and parts == ['status']:
-        from .dashboard import host_health
-        devices = [d for d in g.storage.devices().values() if not d.get('deleting')]
-        load = network_load(g, limit=40)
-        learn = learning_status(g, server)
-        capture = getattr(server, 'collector', None)
-        capture_health = None
-        if capture is not None:
-            capture_health = dict(
-                running=bool(getattr(capture, 'running', False)),
-                error=getattr(capture, 'error', None),
-                dropped=getattr(capture, 'dropped', 0))
-        db_counts = g.storage.counts()
+        # Public readiness only — no DB paths, hosts, counts, or diagnostics.
+        # Authenticated callers use GET /diagnostics or GET /admin/overview.
+        status = g.status()
         return ok({
-            'devices_total': len(devices),
-            'devices_learning': sum(1 for d in devices if d.get('learning')),
-            'devices_active': sum(1 for d in devices if not d.get('learning')),
-            'devices_quarantine': sum(1 for d in devices if d.get('desired_tier') == 'QUARANTINE'),
-            'auth_enabled': True,
-            'cloud_api_ok': False,
-            'cloud_api_url': None,
-            'cloud_telemetry': 'disabled',
-            'ready': g.status().get('ready'),
+            'ready': bool(status.get('ready')),
             'mode': server.mode,
+            'auth_enabled': True,
             'users_configured': g.storage.user_count() > 0,
-            'attacks_running': list(_attack_state(server).keys()),
-            'attacks_ready': learn['attacks_ready'],
-            'learning': learn,
-            'network_load': {
-                'scope': load['scope'],
-                'total_packets': load['total_packets'],
-                'total_bytes': load['total_bytes'],
-                'host_nic': load['host_nic'],
-            },
-            'health': host_health(g.storage.path),
-            'capture': capture_health,
-            'database': {
-                'path': g.storage.path,
-                'schema_version': g.storage.get_meta('schema_version'),
-                'integrity': g.storage.integrity_check(),
-                'counts': db_counts,
-                'diagnostics': g.storage.diagnostics(),
-            },
-            'firewall': {
-                'ready': bool(g.status().get('ready')),
-                'error': g.status().get('error'),
-                'enforcement_pending': sum(
-                    1 for d in devices
-                    if d.get('enforcement_state') in ('requested', 'failed', 'pending')
-                    or (d.get('applied_tier') or d.get('desired_tier')) != d.get('desired_tier')
-                    or d.get('verified_tier') != d.get('desired_tier')),
-                'last_verified_at': max(
-                    (d.get('last_policy_verified_at') for d in devices
-                     if d.get('last_policy_verified_at')),
-                    default=None),
-            },
-            'detection_errors': g.status().get('detection_errors') or {},
+            'cloud_telemetry': 'disabled',
+            'firewall_ready': bool(status.get('ready')),
         }, msg='TrustEdge API running (local-only; cloud telemetry disabled)')
 
     # Remaining routes require a principal (authorize already enforced JWT except public).
