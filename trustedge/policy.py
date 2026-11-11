@@ -37,6 +37,8 @@ class NftPolicy:
         lines = ['add table inet trustedge', 'delete table inet trustedge', 'table inet trustedge {',
                  f'chain input {{ type filter hook input priority -10; policy accept;',
                  f'tcp dport {self.api_port} accept',
+                 # Gateway↔PostgreSQL (and other local sockets) need return traffic.
+                 'ct state established,related accept',
                  f'iifname "{self.lan}" meta nfproto ipv6 drop',
                  f'iifname "{self.lan}" udp sport 68 udp dport 67 accept',
                  f'iifname "{self.lan}" ip daddr {self.dns} udp dport 53 limit rate 10/minute accept',

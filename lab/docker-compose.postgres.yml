@@ -34,8 +34,8 @@ services:
     volumes:
       - lab-pg-data:/var/lib/postgresql/data
     networks:
-      lan:
-        ipv4_address: 172.20.0.20
+      db:
+        ipv4_address: 172.22.0.20
         aliases: [postgres, trustedge-db]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${TRUSTEDGE_PG_USER:-trustedge} -d ${TRUSTEDGE_PG_DB:-trustedge}"]
@@ -68,6 +68,16 @@ services:
         condition: service_started
       dns:
         condition: service_started
+
+networks:
+  db:
+    driver: bridge
+    enable_ipv6: false
+    internal: true
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.22.0.0/24
 
 volumes:
   lab-pg-data:

@@ -35,6 +35,8 @@ table inet trustedge {
   chain input {
     type filter hook input priority -10; policy accept;
     tcp dport ${PORT} accept
+    # Allow return traffic for established flows (incl. app↔PostgreSQL on db network).
+    ct state established,related accept
     iifname "${LAN_IF}" meta nfproto ipv6 drop
     iifname "${LAN_IF}" drop
   }
@@ -90,16 +92,25 @@ for i in $(seq 1 30); do
 import os, sys
 from sqlalchemy import create_engine, text
 url = os.environ["TRUSTEDGE_DATABASE_URL"]
-if url.startswith("postgresql://") and "+psycopg" not in url:
+if url.startswith("postgres://"):
+    url = "postgresql+psycopg://" + url[len("postgres://"):]
+elif url.startswith("postgresql://") and "+psycopg" not in url:
     url = "postgresql+psycopg://" + url[len("postgresql://"):]
 try:
-    with create_engine(url, pool_pre_ping=True).connect() as c:
+    eng = create_engine(
+        url,
+        pool_pre_ping=True,
+        connect_args={"connect_timeout": 5},
+    )
+    with eng.connect() as c:
         c.execute(text("SELECT 1"))
+    eng.dispose()
 except Exception as e:
     print(e, file=sys.stderr)
     sys.exit(1)
 PY
   then
+    echo "[lab-firewall] PostgreSQL ready"
     break
   fi
   echo "[lab-firewall] waiting for PostgreSQL ($i/30)..."
