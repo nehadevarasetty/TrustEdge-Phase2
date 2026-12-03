@@ -1,6 +1,6 @@
 # TrustEdge Phase 2 — developer handoff
 
-This repository is a **hardware-independent development base** for a local Raspberry Pi gateway. No Pi is needed to develop or run the standard tests. The reference GitHub repository remains read-only; no changes are pushed to it. Docker and cloud telemetry are not part of the runtime.
+This repository is a **hardware-independent development base** for a local Raspberry Pi gateway. No Pi is needed to develop or run the standard tests. The reference GitHub repository remains read-only; no changes are pushed to it. Cloud telemetry is not part of the runtime. An optional Docker Compose lab under [`lab/`](lab/README.md) exercises Phase 1 device containers against the Phase 2 backend; Pi deployment remains native systemd/nft.
 
 For a nontechnical walkthrough, read [the plain language project and Pi guide](docs/PLAIN_LANGUAGE_HANDOVER.md).
 
@@ -11,6 +11,7 @@ Read in this order:
 3. [Pi deployment](docs/PI_DEPLOYMENT.md): configuration and deployment files; use when hardware arrives.
 4. [Local dashboard](docs/DASHBOARD.md): seven console areas and an explicit simulation demo.
 5. [README](README.md): API endpoints, local simulation and test commands.
+6. [PostgreSQL + administrator system](docs/POSTGRESQL_ADMIN.md): optional self-hosted Postgres, Alembic, SQLite migration utility, admin bootstrap (local only — no Pi cutover).
 
 ## Work without hardware
 
@@ -24,7 +25,7 @@ python3.11 -m venv .venv
 
 The ordinary suite uses local fixtures and a temporary loopback API server. Linux-only network tests skip unless explicitly enabled. No cloud account, cloud endpoint, Docker daemon, or model download is required. Initial dependency installation needs a package source or an offline wheelhouse.
 
-For an offline dashboard demonstration, double-click `Dashboard.command` on macOS, or run `.venv/bin/python -m trustedge.dashboard`. It opens and signs in automatically without manual API token setup. Explicit simulation uses the real Phase 1 ML algorithms and a simulation policy adapter; it never changes the host firewall or starts capture. Fifty eligible normal windows train the IF, then ten qualifying recovery windows allow TRUSTED. A simulated scan lowers trust and records a PORT_SCAN detection. Consecutive anomalous windows validate a staged downgrade; one scan does not force quarantine.
+For an offline dashboard demonstration, double-click `Dashboard.command` on macOS, or run `.venv/bin/python -m trustedge.dashboard`. It opens and signs in automatically without manual API token setup. Explicit simulation uses the real Phase 1 ML algorithms and a simulation policy adapter; it never changes the host firewall or starts capture. Fifty eligible normal windows train the IF, then ten qualifying recovery windows allow TRUSTED. A simulated hard-rule scan forces trust to 0.1 and quarantines immediately (Phase 1 parity). Non-hard ML downgrades remain staged. Intentional corrections are listed in [docs/POLICY_CORRECTIONS.md](docs/POLICY_CORRECTIONS.md).
 
 Generate inspectable deployment files without changing your computer's network:
 

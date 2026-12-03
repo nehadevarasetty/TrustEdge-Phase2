@@ -1,0 +1,22 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-8.4.2, pluggy-1.7.0 -- /Users/nihaarikapv/cursor/trustedge-phase2-integration/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/nihaarikapv/cursor/trustedge-phase2-integration
+configfile: pyproject.toml
+collecting ... collected 13 items
+
+tests/test_stage62_host_runtime_integration.py::Stage62PacketDeliveryTests::test_metadata_integrity_and_ordering PASSED [  7%]
+tests/test_stage62_host_runtime_integration.py::Stage62PacketDeliveryTests::test_phase1_exception_does_not_block_or_drop_phase2 PASSED [ 15%]
+tests/test_stage62_host_runtime_integration.py::Stage62PacketDeliveryTests::test_put_nowait_full_semantics_unchanged PASSED [ 23%]
+tests/test_stage62_host_runtime_integration.py::Stage62PacketDeliveryTests::test_put_nowait_phase2_before_phase1 PASSED [ 30%]
+tests/test_stage62_host_runtime_integration.py::Stage62FailureIsolationTests::test_evaluator_unavailable_phase2_continues PASSED [ 38%]
+tests/test_stage62_host_runtime_integration.py::Stage62FailureIsolationTests::test_exporter_disconnect_and_restart_epoch PASSED [ 46%]
+tests/test_stage62_host_runtime_integration.py::Stage62FailureIsolationTests::test_ipc_send_failure_does_not_block_phase2 PASSED [ 53%]
+tests/test_stage62_host_runtime_integration.py::Stage62FailureIsolationTests::test_malformed_metadata_skipped_for_phase1_only PASSED [ 61%]
+tests/test_stage62_host_runtime_integration.py::Stage62FailureIsolationTests::test_phase1_queue_full_phase2_intact PASSED [ 69%]
+tests/test_stage62_host_runtime_integration.py::Stage62LifecycleTests::test_export_disabled_no_lifecycle PASSED [ 76%]
+tests/test_stage62_host_runtime_integration.py::Stage62LifecycleTests::test_repeated_start_stop_phase2_unaffected PASSED [ 84%]
+tests/test_stage62_host_runtime_integration.py::Stage62LifecycleTests::test_startup_shutdown_restart_duplicate_prevention PASSED [ 92%]
+tests/test_stage62_host_runtime_integration.py::Stage62HostWireImportTests::test_host_phase1_export_module_disabled_parity PASSED [100%]
+
+============================== 13 passed in 3.18s ==============================

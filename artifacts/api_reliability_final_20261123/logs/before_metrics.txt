@@ -1,0 +1,20 @@
+timestamp 20261123T101059Z
+{
+    "status": "ok",
+    "message": "TrustEdge API running (local-only; cloud telemetry disabled)",
+    "data": {
+        "ready": false,
+        "mode": "live",
+        "window_seconds": null,
+        "auth_enabled": true,
+        "users_configured": true,
+        "cloud_telemetry": "disabled",
+        "firewall_ready": false,
+        "capture": {
+            "running": false,
+            "error": "QueuePool limit of size 3 overflow 2 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.me/e/20/3o7r)",
+            "dropped": 0
+        }
+    }
+}
+RestartCount=0 Health=healthy

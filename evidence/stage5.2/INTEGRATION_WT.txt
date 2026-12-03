@@ -1,0 +1,50 @@
+## phase-a-software-release
+ M lab/containers/iot-camera/traffic_gen.sh
+ M lab/containers/iot-thermostat/traffic_gen.sh
+ M lab/containers/laptop/traffic_gen.sh
+ M lab/containers/phone/traffic_gen.sh
+ M lab/containers/printer/traffic_gen.sh
+ M lab/docker-compose.yml
+ M lab/scripts/prepare_mac_demo.sh
+ M tests/test_phase1_ml.py
+ M tests/test_phase1_policy.py
+ M trustedge/__main__.py
+ M trustedge/api.py
+ M trustedge/db/pg_storage.py
+ M trustedge/detection.py
+ M trustedge/phase1_compat.py
+ M trustedge/recover_baseline_if.py
+ M trustedge/service.py
+ M trustedge/static/phase1.html
+ M trustedge/trust.py
+?? artifacts/
+?? deployment/raspberry-pi/PHASE1_EXPORT_WIRE.md
+?? deployment/raspberry-pi/PHYSICAL_OBSERVATION_ATTACH.md
+?? deployment/raspberry-pi/docker-compose.physical-bridge.yml
+?? docs/PHYSICAL_PHASE1_ROLLBACK.md
+?? docs/PHYSICAL_PHASE1_STAGE5_REPORT.md
+?? docs/RELEASE_MANIFEST.md
+?? docs/RELEASE_READINESS_AND_ROLLBACK.md
+?? docs/TRUSTEDGE_STAGE_5_1_REPORT.md
+?? docs/assets/
+?? evidence/
+?? host_capture/
+?? lab/.env.bak
+?? lab/containers/_common/device_behavior.sh
+?? lab/scripts/start_lab_preserve_data.command
+?? lab/scripts/validate_live_recovery.py
+?? lab/scripts/verify_window_seconds.py
+?? output/pg_acceptance_audit.py
+?? output/pg_acceptance_audit_report.json
+?? output/pi_backup_and_preflight.sh
+?? output/pi_baseline_hist.py
+?? output/pi_camera_densify_dry.py
+?? output/pi_camera_diag.py
+?? output/pi_camera_diag2.py
+?? output/pi_deploy_densify_recover.sh
+?? output/pi_dump_baseline.py
+?? output/pi_feature_diff.py
+?? output/pi_finish_deploy.sh
+?? output/pi_laptop_score_trend.py
+?? output/pi_ml_score_ro_probe.py
+?? output/pi_phase2_3_recover.sh

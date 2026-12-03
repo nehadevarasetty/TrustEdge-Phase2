@@ -1,0 +1,351 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"/><style>
+@page { size: A4; margin: 18mm 16mm 20mm 16mm;
+  @bottom-center { content: "TrustEdge — page " counter(page); font-size: 9pt; color: #444; }
+  @top-right { content: "lab / academic"; font-size: 8pt; color: #666; } }
+html { font-size: 10.5pt; }
+body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; line-height: 1.45; color: #111; }
+h1 { font-size: 18pt; color: #1a365d; border-bottom: 2px solid #1a365d; page-break-before: always; }
+h1:first-of-type { page-break-before: avoid; }
+h2 { font-size: 13pt; color: #1a365d; page-break-after: avoid; }
+h3 { font-size: 11.5pt; color: #2c5282; page-break-after: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 0.7em 0 1em; font-size: 9pt; }
+th, td { border: 1px solid #cbd5e0; padding: 4px 6px; vertical-align: top; }
+th { background: #edf2f7; }
+code { font-family: Menlo, Consolas, monospace; font-size: 8.5pt; background: #f7fafc; }
+pre { background: #f7fafc; border: 1px solid #e2e8f0; padding: 8px; font-size: 8pt; white-space: pre-wrap; word-break: break-word; page-break-inside: avoid; }
+blockquote { border-left: 3px solid #2c5282; margin-left: 0; padding: 4px 10px; background: #ebf8ff; }
+</style></head><body><h1 id="trustedge-security-and-data-leakage-audit">TrustEdge — Security and Data Leakage Audit</h1>
+<p><strong>Audit date:</strong> 2026-12-02 10:58 UTC<br />
+<strong>Method:</strong> Defensive static review + existing automated hardening/redaction tests<br />
+<strong>No offensive testing against external systems</strong><br />
+<strong>No secret values printed below</strong><br />
+<strong>No security-sensitive config silently changed</strong></p>
+<hr />
+<h2 id="executive-summary">Executive summary</h2>
+<p>TrustEdge shows deliberate local-first design (loopback binds by default, Scapy <code>store=False</code> metadata reduction, JWT role gates, audit redaction helpers). Findings below are <strong>documented</strong>, not auto-remediated.</p>
+<p><strong>Highest actionable finding this pass:</strong> untracked <code>lab/.env.bak</code> contains credential-shaped values and is <strong>not</strong> covered by <code>.gitignore</code> (<code>*.env</code> does not match <code>.env.bak</code>). Risk is accidental <code>git add</code>. <strong>Proposed fix (needs approval):</strong> add <code>*.env.bak</code> / <code>lab/.env*</code> patterns and delete/rotate local backup secrets.</p>
+<hr />
+<h2 id="a-secrets-and-credential-audit">A. Secrets and credential audit</h2>
+<table>
+<thead>
+<tr>
+<th>Finding ID</th>
+<th>Component</th>
+<th>Severity</th>
+<th>Description</th>
+<th>Evidence (paths only)</th>
+<th>Fix implemented?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SEC-01</td>
+<td>Lab env backup</td>
+<td><strong>High</strong></td>
+<td><code>lab/.env.bak</code> untracked &amp; not ignored; credential-shaped keys present</td>
+<td><code>lab/.env.bak</code> (<code>git status</code> shows <code>??</code>); <code>.gitignore</code> has <code>.env</code>/<code>*.env</code>/<code>lab/.env</code> but not <code>.bak</code></td>
+<td><strong>No</strong> (proposed)</td>
+</tr>
+<tr>
+<td>SEC-02</td>
+<td>Lab env file</td>
+<td>Medium</td>
+<td><code>lab/.env</code> exists locally (gitignored) — ensure never force-added</td>
+<td><code>lab/.env</code> + <code>.gitignore</code></td>
+<td>N/A operational</td>
+</tr>
+<tr>
+<td>SEC-03</td>
+<td><code>.env.example</code></td>
+<td>Info</td>
+<td>Placeholder credentials only</td>
+<td><code>.env.example</code></td>
+<td>OK</td>
+</tr>
+<tr>
+<td>SEC-04</td>
+<td>Docs/lab README</td>
+<td>Low</td>
+<td>Documented example <code>lab-admin-password</code> string for lab bootstrap</td>
+<td><code>lab/README.md</code></td>
+<td>Acceptable if lab-only; rotate if reused elsewhere</td>
+</tr>
+<tr>
+<td>SEC-05</td>
+<td>Tests</td>
+<td>Info</td>
+<td>Hardcoded test passwords/tokens in unit tests</td>
+<td><code>tests/test_phase1_compat.py</code>, <code>test_dashboard.py</code>, <code>test_postgresql_admin.py</code>, <code>test_audit_redaction.py</code></td>
+<td>OK for isolated tests</td>
+</tr>
+<tr>
+<td>SEC-06</td>
+<td>JWT/API tokens in git history</td>
+<td>UNVERIFIED</td>
+<td>Full history secret scan not executed this pass</td>
+<td>—</td>
+<td>Proposed: <code>gitleaks</code>/trufflehog offline</td>
+</tr>
+<tr>
+<td>SEC-07</td>
+<td>Frontend bundles</td>
+<td>Info</td>
+<td>Static JS; tokens expected in browser memory after login — not baked at build</td>
+<td><code>trustedge/static/*</code></td>
+<td>OK if session hygiene followed</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Never commit</strong> real <code>TRUSTEDGE_API_TOKEN</code>, <code>TRUSTEDGE_JWT_SECRET</code>, or admin passwords.</p>
+<hr />
+<h2 id="b-data-exposure-audit">B. Data exposure audit</h2>
+<table>
+<thead>
+<tr>
+<th>Channel</th>
+<th>What may appear</th>
+<th>Risk notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>API <code>/p1/devices</code></td>
+<td>Device IP/MAC, trust, tiers, scores</td>
+<td>Intended for authenticated operators; viewers read-only</td>
+</tr>
+<tr>
+<td>Login response</td>
+<td>JWT under <code>data.token</code></td>
+<td>Sensitive; HTTPS on hostile nets; lab often HTTP LAN</td>
+</tr>
+<tr>
+<td>Logs/journals</td>
+<td>Operational events; redaction helpers exist for audit strings</td>
+<td>Ensure tokens not logged raw</td>
+</tr>
+<tr>
+<td>SQLite/Postgres</td>
+<td>MAC/IP, features, scores, model blobs</td>
+<td>Protect file perms / Docker port exposure</td>
+</tr>
+<tr>
+<td>Packet store</td>
+<td><strong>Metadata only</strong> intended (<code>store=False</code>)</td>
+<td>VERIFIED design in <code>collection.py</code> / PHASE1_ML</td>
+</tr>
+<tr>
+<td>Debug endpoints</td>
+<td><code>/p1/diagnostics</code>, <code>/p1/status</code></td>
+<td>status public; diagnostics auth — verify role in ops</td>
+</tr>
+<tr>
+<td>Backups</td>
+<td>Full DB copies</td>
+<td>Restrict filesystem ACLs</td>
+</tr>
+</tbody>
+</table>
+<p>RBAC: roles <code>admin</code> / <code>operator</code> / <code>viewer</code> in <code>phase1_auth.py</code>; mutating routes require admin/operator; users admin-only.</p>
+<hr />
+<h2 id="c-api-security-testing-defensive-automated-evidence">C. API security testing (defensive / automated evidence)</h2>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Evidence</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Auth required</td>
+<td><code>test_phase1_auth.py</code>, compat handler</td>
+<td>Present</td>
+</tr>
+<tr>
+<td>Invalid/missing bearer</td>
+<td>returns 401 messages</td>
+<td>Present</td>
+</tr>
+<tr>
+<td>Role gates</td>
+<td>viewer blocked from MUTATING</td>
+<td>Present</td>
+</tr>
+<tr>
+<td>Audit redaction</td>
+<td><code>test_audit_redaction.py</code></td>
+<td>Present</td>
+</tr>
+<tr>
+<td>SQL injection</td>
+<td>parameterized sqlite3 / SQLAlchemy usage patterns</td>
+<td>Favorable static review; no dedicated fuzz suite</td>
+</tr>
+<tr>
+<td>Rate limiting</td>
+<td>—</td>
+<td><strong>Not verified / likely absent</strong></td>
+</tr>
+<tr>
+<td>Security headers</td>
+<td>—</td>
+<td><strong>Not fully audited</strong></td>
+</tr>
+<tr>
+<td>CORS</td>
+<td>local same-origin serving</td>
+<td>Low for intended deploy</td>
+</tr>
+<tr>
+<td>Public <code>/p1/status</code></td>
+<td>intentional</td>
+<td>Info</td>
+</tr>
+</tbody>
+</table>
+<p>Manual offensive API fuzzing against Pi <strong>not performed</strong>.</p>
+<hr />
+<h2 id="d-database-security">D. Database security</h2>
+<table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Finding</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Physical SQLite path</td>
+<td><code>/var/lib/trustedge/physical-phase1.sqlite</code> — protect with root/service ACLs on Pi</td>
+</tr>
+<tr>
+<td>Query style</td>
+<td><code>PhysicalStorage</code> uses parameterized SQL</td>
+</tr>
+<tr>
+<td>Docker Postgres ports</td>
+<td>published per compose — lab local only; do not expose to WAN</td>
+</tr>
+<tr>
+<td>Privileges</td>
+<td>lab credentials in env</td>
+</tr>
+<tr>
+<td>Backups</td>
+<td>online backup recommended</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="e-network-and-container-security">E. Network and container security</h2>
+<table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Finding</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Default bind</td>
+<td><code>TRUSTEDGE_BIND=127.0.0.1</code> in <code>.env.example</code></td>
+</tr>
+<tr>
+<td>Lab bind</td>
+<td><code>TRUSTEDGE_LAB_BIND=1</code> publishes API in lab</td>
+</tr>
+<tr>
+<td>Host networking</td>
+<td>not required for standard lab</td>
+</tr>
+<tr>
+<td>Privileges / caps</td>
+<td>not fully enumerated this pass</td>
+</tr>
+<tr>
+<td>Plane separation</td>
+<td>Docker 172.20/21 vs physical 192.168.10</td>
+</tr>
+<tr>
+<td>LIVE enforcement</td>
+<td>must remain off</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="f-privacy-and-minimization">F. Privacy and minimization</h2>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Full packet payloads retained?</td>
+<td>Design: <strong>no</strong> — reduce to metadata (<code>store=False</code>)</td>
+</tr>
+<tr>
+<td>Credentials in features?</td>
+<td>Features are counts/ports/sizes/entropy — not passwords</td>
+</tr>
+<tr>
+<td>Device identifiers retained?</td>
+<td>Yes — MAC/IP necessary for trust identity</td>
+</tr>
+<tr>
+<td>Sensitive logs</td>
+<td>Prefer redaction; verify journal policies on Pi</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="g-findings-register">G. Findings register</h2>
+<h3 id="sec-01-labenvbak-not-ignored">SEC-01 — lab/.env.bak not ignored</h3>
+<ul>
+<li><strong>Severity:</strong> High (accidental commit risk)</li>
+<li><strong>Impact:</strong> Lab API/JWT/admin secrets could enter git</li>
+<li><strong>Reproduction:</strong> <code>git status --short lab/.env.bak</code> → <code>??</code>; <code>git check-ignore</code> → not ignored</li>
+<li><strong>Remediation (proposed):</strong> add ignore rule; delete bak or store outside repo; rotate lab secrets</li>
+<li><strong>Implemented:</strong> No</li>
+</ul>
+<h3 id="sec-02-http-jwt-on-lan">SEC-02 — HTTP JWT on LAN</h3>
+<ul>
+<li><strong>Severity:</strong> Medium (threat-model dependent)</li>
+<li><strong>Impact:</strong> Token theft on hostile LAN</li>
+<li><strong>Remediation (proposed):</strong> TLS termination or strict management VLAN</li>
+<li><strong>Implemented:</strong> No</li>
+</ul>
+<h3 id="sec-03-public-p1status">SEC-03 — Public /p1/status</h3>
+<ul>
+<li><strong>Severity:</strong> Informational</li>
+<li><strong>Impact:</strong> Coarse readiness disclosure</li>
+<li><strong>Remediation:</strong> keep; avoid putting secrets in status payload (verify periodically)</li>
+<li><strong>Implemented:</strong> N/A</li>
+</ul>
+<h3 id="sec-04-no-ci-secret-scanning">SEC-04 — No CI secret scanning</h3>
+<ul>
+<li><strong>Severity:</strong> Medium</li>
+<li><strong>Impact:</strong> regressions land unnoticed</li>
+<li><strong>Remediation (proposed):</strong> add gitleaks in CI when CI exists</li>
+<li><strong>Implemented:</strong> No (no CI found)</li>
+</ul>
+<h3 id="sec-05-rate-limiting-absent-unverified-absence">SEC-05 — Rate limiting absent (UNVERIFIED absence)</h3>
+<ul>
+<li><strong>Severity:</strong> Low/Medium</li>
+<li><strong>Impact:</strong> online guessing if exposed</li>
+<li><strong>Remediation (proposed):</strong> fail2ban/nginx limits or app throttle</li>
+<li><strong>Implemented:</strong> No</li>
+</ul>
+<hr />
+<h2 id="verification-tests-related-to-security">Verification tests related to security</h2>
+<ul>
+<li><code>tests/test_audit_redaction.py</code> — PASS (included in suite)</li>
+<li><code>tests/test_backend_hardening.py</code> — PASS (included)</li>
+<li><code>tests/test_phase1_auth.py</code> — PASS (included)</li>
+</ul>
+<hr />
+<h2 id="data-leakage-verdict">Data leakage verdict</h2>
+<p>No evidence in this pass that full payloads are persisted by design. Primary leakage risks are <strong>credential files on disk</strong>, <strong>LAN JWT theft</strong>, and <strong>operator error mixing planes / committing env backups</strong>.</p></body></html>

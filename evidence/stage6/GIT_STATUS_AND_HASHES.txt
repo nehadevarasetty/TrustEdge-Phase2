@@ -1,0 +1,108 @@
+=== HOST GIT STATUS ===
+## trustedge/final-integration-2026...firewall/trustedge/final-integration-2026
+ M src/runtime/pi_service.py
+?? .audit/
+?? .cursor/
+?? docs/ADMIN_DEPLOYMENT_CHECKLIST.md
+?? docs/COMBINED_RELEASE_DEPLOYMENT_PLAN.md
+?? docs/DEMO.md
+?? docs/ENFORCEMENT_VERIFICATION.md
+?? docs/FRIDAY_RELEASE_STATUS.md
+?? docs/LIVE_DEPLOYMENT_REPORT.md
+?? docs/PHASE1_LIVE_VERIFICATION.md
+?? docs/PHASE2_ROLLBACK_PLAN.md
+?? docs/SATURDAY_DEMO_RELEASE.md
+?? docs/SATURDAY_DEMO_RUNBOOK.md
+?? docs/SNAPSHOT_SYNC.md
+?? docs/TrustEdge-Complete-Technical-Audit.pdf
+?? docs/TrustEdge-How-It-Works.pdf
+?? src/runtime/phase1_export.py
+?? trustedge-phase2-nihaarika/
+9bf08779e3315db33bf28f45d48d25ca014a9f69
+trustedge/final-integration-2026
+=== HOST FILE HASHES ===
+1bd83c52596243c160cb4e5e4f021d2330149cde41b28eb48493aadd0e388cdb  src/runtime/phase1_export.py
+c8f1d7918d63249e0aebff4f2dc253a2b0ae99bc303f3f7270af93057e85db89  src/runtime/pi_service.py
+=== INTEGRATION GIT STATUS (summary) ===
+05b6b41fc5e8dc0904bdcdbf83a062249c89018f
+phase-a-software-release
+## phase-a-software-release
+ M lab/containers/iot-camera/traffic_gen.sh
+ M lab/containers/iot-thermostat/traffic_gen.sh
+ M lab/containers/laptop/traffic_gen.sh
+ M lab/containers/phone/traffic_gen.sh
+ M lab/containers/printer/traffic_gen.sh
+ M lab/docker-compose.yml
+ M lab/scripts/prepare_mac_demo.sh
+ M tests/test_phase1_ml.py
+ M tests/test_phase1_policy.py
+ M trustedge/__main__.py
+ M trustedge/api.py
+ M trustedge/db/pg_storage.py
+ M trustedge/detection.py
+ M trustedge/phase1_compat.py
+ M trustedge/recover_baseline_if.py
+ M trustedge/service.py
+ M trustedge/static/phase1.html
+ M trustedge/trust.py
+?? artifacts/
+?? deployment/raspberry-pi/PHASE1_EXPORT_WIRE.md
+?? deployment/raspberry-pi/PHYSICAL_OBSERVATION_ATTACH.md
+?? deployment/raspberry-pi/docker-compose.physical-bridge.yml
+?? deployment/raspberry-pi/phase1-export.env.example
+?? deployment/raspberry-pi/trustedge-phase1-evaluator.service.example
+?? docs/PHYSICAL_PHASE1_ROLLBACK.md
+?? docs/PHYSICAL_PHASE1_STAGE5_REPORT.md
+?? docs/RELEASE_MANIFEST.md
+?? docs/RELEASE_READINESS_AND_ROLLBACK.md
+?? docs/TRUSTEDGE_STAGE_5_1_REPORT.md
+?? docs/TRUSTEDGE_STAGE_5_2_REPORT.md
+?? docs/TRUSTEDGE_STAGE_5_3_REPORT.md
+?? docs/TRUSTEDGE_STAGE_5_3_TO_STAGE_6_FINAL_REPORT.md
+?? docs/TRUSTEDGE_STAGE_5_FINAL_REPORT.md
+?? docs/TRUSTEDGE_STAGE_6_COMMISSIONING_READINESS.md
+?? docs/TRUSTEDGE_STAGE_6_FINAL_AUDIT_REPORT.md
+?? docs/assets/
+?? evidence/
+?? host_capture/
+?? lab/.env.bak
+?? lab/containers/_common/device_behavior.sh
+?? lab/scripts/start_lab_preserve_data.command
+?? lab/scripts/validate_live_recovery.py
+?? lab/scripts/verify_window_seconds.py
+?? output/pg_acceptance_audit.py
+?? output/pg_acceptance_audit_report.json
+?? output/pi_backup_and_preflight.sh
+?? output/pi_baseline_hist.py
+?? output/pi_camera_densify_dry.py
+?? output/pi_camera_diag.py
+?? output/pi_camera_diag2.py
+?? output/pi_deploy_densify_recover.sh
+?? output/pi_dump_baseline.py
+?? output/pi_feature_diff.py
+?? output/pi_finish_deploy.sh
+?? output/pi_laptop_score_trend.py
+?? output/pi_ml_score_ro_probe.py
+?? output/pi_phase2_3_recover.sh
+?? output/pi_phase4_start.sh
+?? output/pi_phase5_diagnose2.py
+?? output/pi_phase5_diagnose_laptop.py
+?? output/pi_phase5_hashes.py
+?? output/pi_phase5_observe_release.py
+?? output/pi_phase5_probe.py
+?? output/pi_phase5_release.py
+?? output/pi_phase5_requarantine_laptop.py
+?? output/pi_phase5_resume.py
+?? output/pi_phase5_scores.py
+?? output/pi_phase5_status.py
+?? output/pi_phase5_wait_q.py
+?? output/pi_phase6_final_verify.py
+?? output/pi_preflight_recovery.py
+?? output/pi_quarantine_ro_probe.py
+?? output/pi_quarantine_ro_probe2.py
+?? output/pi_recover_device.sh
+?? output/pi_recover_remaining.sh
+?? output/pi_rootcause_probe.py
+?? output/pi_show_process.py
+?? physical_phase1/
+?? tests/test_attack_device_isolation.py

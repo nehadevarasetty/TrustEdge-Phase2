@@ -1,0 +1,52 @@
+# Additive overlay — physical Phase 1 state + dashboard modules (read-only mounts).
+#
+# Mount host /var/lib/trustedge as a *directory* so atomic os.replace() updates to
+# physical-phase1-state.json stay visible. Credential paths remain masked.
+# Physical SQLite is readable (RO) so Anomaly Events can derive from persisted
+# windows; the evaluator remains the sole writer on the host.
+# Note: phase2-runtime-state.json is also atomically replaced; a /dev/null file
+# mask on that path can go stale. It is non-credential operational state; the
+# credential file cloud-bridge.env remains masked (static inode).
+services:
+  firewall:
+    volumes:
+      - /var/lib/trustedge:/var/lib/trustedge-host:ro
+      - /dev/null:/var/lib/trustedge-host/cloud-bridge.env:ro
+      - /dev/null:/var/lib/trustedge-host/trustedge.db:ro
+      - /dev/null:/var/lib/trustedge-host/phase2-operator.json:ro
+      - /dev/null:/var/lib/trustedge-host/phase2-audit.json:ro
+      - type: tmpfs
+        target: /var/lib/trustedge-host/adaptation-b2-v1
+        read_only: true
+      - type: tmpfs
+        target: /var/lib/trustedge-host/reset-backup-20260828-091729
+        read_only: true
+      - type: tmpfs
+        target: /var/lib/trustedge-host/reset-backup-20260828-091737
+        read_only: true
+      - /etc/trustedge/devices.json:/etc/trustedge-host/devices.json:ro
+      - /var/lib/trustedge/physical-operator-inbox:/var/lib/trustedge-host/physical-operator-inbox
+      - /opt/trustedge-phase1-dashboard/trustedge/physical_phase1_views.py:/opt/trustedge/trustedge/physical_phase1_views.py:ro
+      - /opt/trustedge-phase1-dashboard/trustedge/physical_bridge.py:/opt/trustedge/trustedge/physical_bridge.py:ro
+      - /opt/trustedge-phase1-dashboard/trustedge/physical_identity.py:/opt/trustedge/trustedge/physical_identity.py:ro
+      - /opt/trustedge-phase1-dashboard/trustedge/physical_operator.py:/opt/trustedge/trustedge/physical_operator.py:ro
+      - /opt/trustedge-phase1-dashboard/trustedge/phase1_compat.py:/opt/trustedge/trustedge/phase1_compat.py:ro
+      - /opt/trustedge-phase1-dashboard/trustedge/phase1_auth.py:/opt/trustedge/trustedge/phase1_auth.py:ro
+      - /opt/trustedge-phase1-dashboard/trustedge/collection.py:/opt/trustedge/trustedge/collection.py:ro
+      - /opt/trustedge-phase1-dashboard/trustedge/db/engine.py:/opt/trustedge/trustedge/db/engine.py:ro
+      - /opt/trustedge-phase1-dashboard/trustedge/db/pg_storage.py:/opt/trustedge/trustedge/db/pg_storage.py:ro
+      - /opt/trustedge-phase1-dashboard/trustedge/static/phase1.html:/opt/trustedge/trustedge/static/phase1.html:ro
+      - /opt/trustedge-phase1-dashboard/trustedge/static/trust_timeline.js:/opt/trustedge/trustedge/static/trust_timeline.js:ro
+      - /opt/trustedge-phase1-dashboard/trustedge/window_counts.py:/opt/trustedge/trustedge/window_counts.py:ro
+    environment:
+      # Concurrent dashboard polls + window flush. Hardcoded (ignore .env 3/2) —
+      # ephemeral read sessions are the primary fix; pool size is secondary headroom.
+      - TRUSTEDGE_DB_POOL_SIZE=8
+      - TRUSTEDGE_DB_MAX_OVERFLOW=8
+      - TRUSTEDGE_PHYSICAL_SNAPSHOT_PATH=/var/lib/trustedge-host/phase2-dashboard-state.json
+      - TRUSTEDGE_PHYSICAL_PHASE1_STATE=/var/lib/trustedge-host/physical-phase1-state.json
+      - TRUSTEDGE_PHYSICAL_DEVICES_PATH=/etc/trustedge-host/devices.json
+      - TRUSTEDGE_PHYSICAL_OPERATOR_INBOX=/var/lib/trustedge-host/physical-operator-inbox
+      - TRUSTEDGE_PHYSICAL_DB=/var/lib/trustedge-host/physical-phase1.sqlite
+      - TRUSTEDGE_PHYSICAL_EVENTS_SIDECAR=/var/lib/trustedge-host/physical-phase1-events.json
+      - TRUSTEDGE_PHYSICAL_TIMELINE_SIDECAR=/var/lib/trustedge-host/physical-phase1-timeline.json

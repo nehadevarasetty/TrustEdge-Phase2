@@ -9,3 +9,15 @@ build/
 tmp/
 *.egg-info/
 .DS_Store
+
+# Docker lab local state
+lab/.env
+lab/.env.token
+*.env.bak
+
+lab/.admin.password
+lab/.operator.password
+lab/.viewer.password
+
+# Local RC tarballs (keep manifests in git if desired; binaries stay local)
+deployment/raspberry-pi/rc-snapshots/*.tar.gz

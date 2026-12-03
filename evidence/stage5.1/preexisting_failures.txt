@@ -1,0 +1,17 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.11.18, pytest-8.4.2, pluggy-1.7.0 -- /Users/nihaarikapv/cursor/trustedge-phase2-integration/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/nihaarikapv/cursor/trustedge-phase2-integration
+configfile: pyproject.toml
+collecting ... collected 2 items
+
+tests/test_backend_hardening.py::AuthAndApiHardeningTests::test_login_refresh_and_unauthorized FAILED [ 50%]
+tests/test_gateway.py::PolicyTests::test_ordering_and_destination_constraints_and_atomic_batch FAILED [100%]
+
+=================================== FAILURES ===================================
+/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:866: AssertionError: 401 != 200
+/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:703: AssertionError: 'ct state established,related accept' unexpectedly found in 'add table inet trustedge\ndelete table inet trustedge\ntable inet trustedge {\nchain input { type filter hook input priority -10; policy accept;\ntcp dport 8080 accept\nct state established,related accept\niifname "eth1" meta nfproto ipv6 drop\niifname "eth1" udp sport 68 udp dport 67 accept\niifname "eth1" ip daddr 192.168.50.1 udp dport 53 limit rate 10/minute accept\niifname "eth1" ip daddr 192.168.50.1 tcp dport 53 limit rate 10/minute accept\niifname "eth1" drop\n}\nchain forward { type filter hook forward priority -10; policy accept;\niifname "eth1" meta nfproto ipv6 drop\noifname "eth1" meta nfproto ipv6 drop\niifname "eth1" ip saddr != 192.168.50.0/24 drop\niifname "eth1" ip saddr 192.168.50.2 ip daddr 192.168.50.1 udp dport 53 accept\noifname "eth1" ip daddr 192.168.50.2 ip saddr 192.168.50.1 udp sport 53 ct state established accept\niifname "eth1" ip saddr 192.168.50.2 drop\noifname "eth1" ip daddr 192.168.50.2 drop\niifname "eth1" drop\noifname "eth1" drop\n}\n}\n'
+=========================== short test summary info ============================
+FAILED tests/test_backend_hardening.py::AuthAndApiHardeningTests::test_login_refresh_and_unauthorized
+FAILED tests/test_gateway.py::PolicyTests::test_ordering_and_destination_constraints_and_atomic_batch
+============================== 2 failed in 2.35s ===============================

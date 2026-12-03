@@ -1,0 +1,29 @@
+TrustEdge WAN path fix — verification 2026-11-23
+
+Root causes fixed:
+1) Stroke linearGradient faded to stop-opacity 0 at path end (visual gap while animateMotion dots still traveled full path).
+2) Layout signature ignored SVG size — first narrow paint froze anchors; SVG CSS width later grew without redraw.
+3) Single-file bind-mount stale inode required firewall recreate to serve new phase1.html.
+
+Fixes in trustedge/static/phase1.html:
+- addFadeGradient(..., { fadeEnd:false }) for WAN (and LAN→FW)
+- WAN_PATH_INSET=10 (path tip under card left edge)
+- topoSizeBucket in layoutSig + ResizeObserver redraw
+- viewBox locked to measured W×H
+- stacking: paths → dots → firewall → cards
+- dashed underlay; removed blur filter from WAN strokes
+- bend nudge when wanY≈FW_Y
+- mpath href bound to #wp-*
+
+Topology (Compose-backed):
+- WAN: Webserver 172.21.0.10, WAN sink 172.21.0.11, DNS 172.21.0.12 — all three get Firewall→WAN paths
+- Physical mode unchanged (Gateway / Windows Test Laptop / Wi-Fi Router / Internet)
+
+Deploy:
+- Host+container sha256 matched after force-recreate firewall only
+- Evaluator / postgres / mailhog PIDs preserved
+
+Browser proof (Pi http://192.168.31.19:5001/phase1):
+- Path end dx=+10px into each WAN card, dy=0
+- Pixel sample 2px left of card edge = RGB(129,140,248) for all three WAN paths at 1440×900
+- Viewports exercised: ~1920, 1440×900, 1366×768 (ResizeObserver re-anchored)

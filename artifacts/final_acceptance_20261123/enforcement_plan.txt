@@ -1,0 +1,42 @@
+{
+  "actions": [
+    {
+      "action": "skip_protected",
+      "ip": "192.168.10.120",
+      "mac": "b0:95:75:88:dd:2d",
+      "name": null,
+      "nft_command": null,
+      "reason": "never eligible for physical quarantine enforcement"
+    },
+    {
+      "action": "skip_protected",
+      "ip": "104.18.39.21",
+      "mac": "e8:03:12:06:19:dd",
+      "name": null,
+      "nft_command": null,
+      "reason": "never eligible for physical quarantine enforcement"
+    }
+  ],
+  "desired_quarantine_macs": [],
+  "enforcement_available": false,
+  "generated_at": 1795422766.6781282,
+  "interface": "eth1",
+  "live_enabled": false,
+  "mode": "armed",
+  "notes": [
+    "Live blocking requires TRUSTEDGE_PHYSICAL_ENFORCEMENT_ARMED=1, TRUSTEDGE_PHYSICAL_ENFORCEMENT_LIVE=1, and activation file /var/lib/trustedge/physical-enforcement.live after explicit operator approval.",
+    "Rules are scoped to iifname \"eth1\" only \u2014 eth0/SSH/management and Docker lab bridges are never targeted.",
+    "observed_set: Operation not permitted (you must be root)\nnetlink: Error: cache initialization failed: Operation not permitted",
+    "Mode=armed: dry-run only. nft_command fields show exact mutations that would run after live activation approval."
+  ],
+  "observed_set_macs": [],
+  "protected_macs": [
+    "b0:95:75:88:dd:2d",
+    "e8:03:12:06:19:dd"
+  ],
+  "rollback": {
+    "clear_set": "nft flush set inet trustedge quarantine_mac",
+    "disable_env": "TRUSTEDGE_PHYSICAL_ENFORCEMENT_ARMED=0 TRUSTEDGE_PHYSI
+events_sidecar dict
+{'schema': 'physical-phase1-events-v1', 'exported_at': 1795422740.177436, 'source_db': '/var/lib/trustedge/physical-phase1.sqlite', 'anomaly_threshold': 0.7, 'max_window_id': 4018, 'count': 108}
+n_events 108

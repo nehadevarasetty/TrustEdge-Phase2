@@ -26,6 +26,7 @@ class FakePolicy:
         if self.fail:
             raise PolicyError('permission denied')
         self.installed = {ip:d['desired_tier'] for ip,d in devices.items()}
+        return {'table': 'fake', 'device_count': len(devices), 'verified': True}
 
 class GatewayTests(unittest.TestCase):
     def setUp(self):
@@ -40,8 +41,7 @@ class GatewayTests(unittest.TestCase):
         self.store.close()
         self.temp.cleanup()
     def quarantine(self):
-        for _ in range(3):
-            self.g.window(IP, fixture(IP, True), 60)
+        self.g.window(IP, fixture(IP, True), 60)
 
     def state(self):
         return self.store.devices()[IP]
@@ -52,8 +52,6 @@ class GatewayTests(unittest.TestCase):
         self.g.reconcile()
 
     def test_failed_quarantine_does_not_claim_success_and_recovers_after_restart(self):
-        for _ in range(2):
-            self.g.window(IP, fixture(IP, True), 60)
         self.policy.fail = True
         with self.assertRaises(PolicyError):
             self.g.window(IP, fixture(IP, True), 60)
@@ -65,7 +63,7 @@ class GatewayTests(unittest.TestCase):
         self.policy.fail = False
         self.restart()
         self.assertEqual(self.state()['applied_tier'], 'QUARANTINE')
-        self.assertEqual(self.state()['trust'], .384)
+        self.assertEqual(self.state()['trust'], .1)
         self.assertEqual(self.policy.installed[IP], 'QUARANTINE')
 
     def test_failed_deletion_is_retryable_and_not_resurrected(self):
@@ -89,13 +87,64 @@ class GatewayTests(unittest.TestCase):
         self.g.rebaseline(IP)
         self.restart()
         d = self.state()
-        self.assertEqual((d['trust'], d['desired_tier'], d['applied_tier']), (.384, 'QUARANTINE', 'QUARANTINE'))
+        self.assertEqual((d['trust'], d['desired_tier'], d['applied_tier']), (.1, 'QUARANTINE', 'QUARANTINE'))
         self.assertEqual(d['baseline'], [])
         self.assertEqual(d['generation'], 1)
         for _ in range(12):
             self.g.window(IP, fixture(IP), 60)
         self.assertEqual(self.state()['baseline'], [])
         self.assertEqual(self.state()['desired_tier'], 'QUARANTINE')
+
+    def test_rebaseline_clears_stale_learning_timestamps_for_fresh_session(self):
+        import time
+        # Complete an initial baseline so durable timestamps and session metadata exist.
+        for _ in range(BASELINE_WINDOWS):
+            self.g.window(IP, fixture(IP, vary=True), 60)
+        d = self.state()
+        self.assertFalse(d['learning'])
+        stale_started = d.get('learning_started_at')
+        stale_completed = d.get('learning_completed_at')
+        stale_session = self.store.get_meta('learning_session_started_at')
+        self.assertTrue(stale_started)
+        self.assertTrue(stale_completed)
+        self.assertTrue(stale_session)
+        self.assertTrue(self.store.get_meta('baseline_complete_at'))
+        # Enrollment / history must remain after rebaseline.
+        windows_before = len(self.store.windows(IP, 1000))
+        self.assertGreater(windows_before, 0)
+
+        self.g.rebaseline(IP)
+        d = self.state()
+        self.assertTrue(d['learning'])
+        self.assertEqual(d['baseline'], [])
+        self.assertIsNone(d.get('learning_started_at'))
+        self.assertIsNone(d.get('learning_completed_at'))
+        self.assertIsNone(self.store.get_meta('learning_session_started_at'))
+        self.assertIsNone(self.store.get_meta('baseline_complete_at'))
+        self.assertFalse(self.store.has_model(IP))
+        self.assertEqual(d['name'], 'camera')
+        self.assertGreaterEqual(len(self.store.windows(IP, 1000)), windows_before)
+
+        # Second-resolution clocks: wait so the fresh session cannot collide with stale stamps.
+        time.sleep(1.1)
+        # Fresh learning run records new timestamps (device is CAUTIOUS, not quarantined).
+        self.g.window(IP, fixture(IP, vary=True), 60)
+        d = self.state()
+        self.assertTrue(d.get('learning_started_at'))
+        self.assertNotEqual(d['learning_started_at'], stale_started)
+        self.assertTrue(self.store.get_meta('learning_session_started_at'))
+        self.assertNotEqual(self.store.get_meta('learning_session_started_at'), stale_session)
+        self.assertEqual(len(d['baseline']), 1)
+        self.assertIsNone(d.get('learning_completed_at'))
+
+        for _ in range(BASELINE_WINDOWS - 1):
+            self.g.window(IP, fixture(IP, vary=True), 60)
+        d = self.state()
+        self.assertFalse(d['learning'])
+        self.assertTrue(d.get('learning_completed_at'))
+        self.assertNotEqual(d['learning_completed_at'], stale_completed)
+        self.assertTrue(self.store.get_meta('baseline_complete_at'))
+        self.assertTrue(self.store.has_model(IP))
 
     def test_baseline_and_streak_survive_restart(self):
         for _ in range(BASELINE_WINDOWS):
@@ -169,6 +218,12 @@ class GatewayTests(unittest.TestCase):
             thread.join()
             server.server_close()
 
+    def test_non_loopback_bind_requires_explicit_lab_flag(self):
+        with self.assertRaises(ValueError):
+            LocalServer(('0.0.0.0', 0), self.g, 'a'*24, 'simulation')
+        server = LocalServer(('0.0.0.0', 0), self.g, 'a'*24, 'simulation', allow_non_loopback=True)
+        server.server_close()
+
 class PolicyTests(unittest.TestCase):
     def test_nonzero_exit_and_os_error_and_timeout_are_failures(self):
         for outcome in (subprocess.CompletedProcess([], 1, '', 'rejected'), FileNotFoundError('nft'), subprocess.TimeoutExpired('nft', 10)):
@@ -186,23 +241,43 @@ class PolicyTests(unittest.TestCase):
             calls.append((args, kwargs))
             return subprocess.CompletedProcess(args, 0, '', '')
         policy = NftPolicy('eth1', '192.168.50.0/24', '192.168.50.1', runner)
-        policy.apply({IP: {'desired_tier': 'QUARANTINE', 'destinations': []}})
-        self.assertEqual(len(calls), 1)
+        result = policy.apply({IP: {'desired_tier': 'QUARANTINE', 'destinations': []}})
+        self.assertEqual(len(calls), 2)  # atomic apply + read-back verify
         args, options = calls[0]
         self.assertEqual(args, ['nft', '-f', '-'])
+        self.assertEqual(calls[1][0][:4], ['nft', '-j', 'list', 'table'])
+        self.assertTrue(result['verified'])
         script = options['input']
         self.assertTrue(script.startswith('add table inet trustedge\ndelete table inet trustedge\n'))
         self.assertIn('meta nfproto ipv6 drop', script)
-        self.assertNotIn('ct state established,related accept', script)
+        # INPUT chain must carry ct state established,related accept so the
+        # gateway's own return traffic (PostgreSQL, local sockets) is accepted.
+        # FORWARD chain must NOT carry it — devices may only use narrower
+        # 'ct state established accept' on specific reply paths, never the
+        # broader 'related' shortcut that would let device traffic bypass
+        # destination constraints via connection-state alone.
+        input_section = script.split('chain forward', 1)[0]
+        forward_section = script.split('chain forward', 1)[1]
+        self.assertIn('ct state established,related accept', input_section)
+        self.assertNotIn('ct state established,related accept', forward_section)
         self.assertLess(script.index('udp dport 53'), script.index(f'ip saddr {IP} drop'))
         cautious = policy.render({IP: {'desired_tier': 'CAUTIOUS', 'destinations': ['192.0.2.10']}})
         self.assertIn('ip daddr 192.0.2.10 tcp dport { 80, 443 } limit rate', cautious)
+        self.assertIn('udp dport 53 limit rate 10/minute accept', cautious)
         self.assertNotIn('flush ruleset', script)
-        self.assertIn('iifname "eth1" drop', policy.render({}))
+        quarantine = policy.render({IP: {'desired_tier': 'QUARANTINE', 'destinations': []}})
+        forward = quarantine.split('chain forward', 1)[1]
+        self.assertIn(f'ip saddr {IP} ip daddr 192.168.50.1 udp dport 53 accept', forward)
+        self.assertNotIn(f'ip saddr {IP} ip daddr 192.168.50.1 udp dport 53 limit rate', forward)
+        empty = policy.render({})
+        self.assertIn('iifname "eth1" drop', empty)
+        self.assertLess(empty.index('tcp dport 8080 accept'), empty.index('iifname "eth1" drop'))
 
     def test_invalid_policy_inputs_rejected(self):
         with self.assertRaises(ValueError):
             NftPolicy('eth1;reboot', '192.168.50.0/24', '192.168.50.1')
+        with self.assertRaises(ValueError):
+            NftPolicy('eth1', '192.168.50.0/24', '192.168.50.1', api_port=0)
 
     def test_capture_metadata_has_phase1_fields(self):
         from scapy.layers.l2 import Ether
@@ -215,6 +290,10 @@ class PolicyTests(unittest.TestCase):
         self.assertIsNotNone(packet.timestamp)
         self.assertEqual(packet.tcp_flags, 'SA')
         self.assertIsNone(packet_metadata(Ether(src='02:00:00:00:00:02', dst='02:00:00:00:00:01')))
+        from scapy.packet import Raw
+        unbound = Raw(bytes(raw))
+        rebound = packet_metadata(unbound)
+        self.assertEqual((rebound.src, rebound.dst, rebound.port), (IP, '192.0.2.10', 443))
 
 if __name__ == '__main__':
     unittest.main()

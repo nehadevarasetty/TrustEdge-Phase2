@@ -1,0 +1,112 @@
+=== TrustEdge firewall path proof ===
+timestamp: 2026-12-02T13:01:48Z
+firewall LAN iface: eth0
+
+device tiers / capture: {'172.20.0.11': 'TRUSTED', '172.20.0.10': 'TRUSTED', '172.20.0.14': 'TRUSTED', '172.20.0.13': 'QUARANTINE', '172.20.0.12': 'QUARANTINE'}
+capture {'error': None, 'dropped': 0}
+
+----- trustedge-lab-laptop (172.20.0.10) -----
+networks: lab_lan=172.20.0.10 
+routes:
+default via 172.20.0.2 dev eth0 
+172.20.0.0/24 dev eth0 proto kernel scope link src 172.20.0.10 
+default gateway: 172.20.0.2
+dns wan-sink: no-dns-alias
+HTTP http://172.21.0.10/ -> HTTP 200
+firewall eth0 rx_packets delta=59
+tcpdump lines (src device ↔ WAN):
+12
+13:01:49.792397 IP 172.20.0.10.50248 > 172.21.0.10.80: Flags [S], seq 2936616428, win 64240, options [mss 1460,sackOK,TS val 282384105 ecr 0,nop,wscale 7], length 0
+13:01:49.792445 IP 172.21.0.10.80 > 172.20.0.10.50248: Flags [S.], seq 49312955, ack 2936616429, win 65160, options [mss 1460,sackOK,TS val 1422906417 ecr 282384105,nop,wscale 7], length 0
+13:01:49.792459 IP 172.20.0.10.50248 > 172.21.0.10.80: Flags [.], ack 1, win 502, options [nop,nop,TS val 282384106 ecr 1422906417], length 0
+13:01:49.792502 IP 172.20.0.10.50248 > 172.21.0.10.80: Flags [P.], seq 1:76, ack 1, win 502, options [nop,nop,TS val 282384106 ecr 1422906417], length 75: HTTP: GET / HTTP/1.1
+13:01:49.792508 IP 172.21.0.10.80 > 172.20.0.10.50248: Flags [.], ack 76, win 509, options [nop,nop,TS val 1422906417 ecr 282384106], length 0
+tcpdump-read-stderr:
+reading from file /tmp/prove_172.20.0.10.pcap, link-type EN10MB (Ethernet), snapshot length 262144
+PASS: packets from 172.20.0.10 observed on firewall eth0
+
+----- trustedge-lab-iot-camera (172.20.0.11) -----
+networks: lab_lan=172.20.0.11 
+routes:
+default via 172.20.0.2 dev eth0 
+172.20.0.0/24 dev eth0 proto kernel scope link src 172.20.0.11 
+default gateway: 172.20.0.2
+dns wan-sink: no-dns-alias
+HTTP http://172.21.0.11/ping -> HTTP 200
+firewall eth0 rx_packets delta=56
+tcpdump lines (src device ↔ WAN):
+12
+13:01:57.775764 IP 172.20.0.11.40982 > 172.21.0.11.80: Flags [S], seq 4193907695, win 64240, options [mss 1460,sackOK,TS val 2101226424 ecr 0,nop,wscale 7], length 0
+13:01:57.775806 IP 172.21.0.11.80 > 172.20.0.11.40982: Flags [S.], seq 1434845108, ack 4193907696, win 65160, options [mss 1460,sackOK,TS val 1782008185 ecr 2101226424,nop,wscale 7], length 0
+13:01:57.775817 IP 172.20.0.11.40982 > 172.21.0.11.80: Flags [.], ack 1, win 502, options [nop,nop,TS val 2101226424 ecr 1782008185], length 0
+13:01:57.775856 IP 172.20.0.11.40982 > 172.21.0.11.80: Flags [P.], seq 1:80, ack 1, win 502, options [nop,nop,TS val 2101226424 ecr 1782008185], length 79: HTTP: GET /ping HTTP/1.1
+13:01:57.775863 IP 172.21.0.11.80 > 172.20.0.11.40982: Flags [.], ack 80, win 509, options [nop,nop,TS val 1782008185 ecr 2101226424], length 0
+tcpdump-read-stderr:
+reading from file /tmp/prove_172.20.0.11.pcap, link-type EN10MB (Ethernet), snapshot length 262144
+PASS: packets from 172.20.0.11 observed on firewall eth0
+
+----- trustedge-lab-iot-thermostat (172.20.0.12) -----
+networks: lab_lan=172.20.0.12 
+routes:
+default via 172.20.0.2 dev eth0 
+172.20.0.0/24 dev eth0 proto kernel scope link src 172.20.0.12 
+default gateway: 172.20.0.2
+dns wan-sink: no-dns-alias
+HTTP http://172.21.0.11/ping -> HTTP 000000
+firewall eth0 rx_packets delta=91
+tcpdump lines (src device ↔ WAN):
+4
+13:02:05.779200 IP 172.20.0.12.56084 > 172.21.0.11.80: Flags [S], seq 1171708101, win 64240, options [mss 1460,sackOK,TS val 44680994 ecr 0,nop,wscale 7], length 0
+13:02:06.783270 IP 172.20.0.12.56084 > 172.21.0.11.80: Flags [S], seq 1171708101, win 64240, options [mss 1460,sackOK,TS val 44681998 ecr 0,nop,wscale 7], length 0
+13:02:07.807540 IP 172.20.0.12.56084 > 172.21.0.11.80: Flags [S], seq 1171708101, win 64240, options [mss 1460,sackOK,TS val 44683022 ecr 0,nop,wscale 7], length 0
+13:02:08.833712 IP 172.20.0.12.56084 > 172.21.0.11.80: Flags [S], seq 1171708101, win 64240, options [mss 1460,sackOK,TS val 44684048 ecr 0,nop,wscale 7], length 0
+tcpdump-read-stderr:
+reading from file /tmp/prove_172.20.0.12.pcap, link-type EN10MB (Ethernet), snapshot length 262144
+PASS: packets from 172.20.0.12 observed on firewall eth0
+
+----- trustedge-lab-phone (172.20.0.13) -----
+networks: lab_lan=172.20.0.13 
+routes:
+default via 172.20.0.2 dev eth0 
+172.20.0.0/24 dev eth0 proto kernel scope link src 172.20.0.13 
+default gateway: 172.20.0.2
+dns wan-sink: no-dns-alias
+HTTP http://172.21.0.10/ -> HTTP 000000
+firewall eth0 rx_packets delta=75
+tcpdump lines (src device ↔ WAN):
+4
+13:02:17.826935 IP 172.20.0.13.46582 > 172.21.0.10.80: Flags [S], seq 2378595096, win 64240, options [mss 1460,sackOK,TS val 918613947 ecr 0,nop,wscale 7], length 0
+13:02:18.884233 IP 172.20.0.13.46582 > 172.21.0.10.80: Flags [S], seq 2378595096, win 64240, options [mss 1460,sackOK,TS val 918615005 ecr 0,nop,wscale 7], length 0
+13:02:19.903316 IP 172.20.0.13.46582 > 172.21.0.10.80: Flags [S], seq 2378595096, win 64240, options [mss 1460,sackOK,TS val 918616024 ecr 0,nop,wscale 7], length 0
+13:02:20.929624 IP 172.20.0.13.46582 > 172.21.0.10.80: Flags [S], seq 2378595096, win 64240, options [mss 1460,sackOK,TS val 918617050 ecr 0,nop,wscale 7], length 0
+tcpdump-read-stderr:
+reading from file /tmp/prove_172.20.0.13.pcap, link-type EN10MB (Ethernet), snapshot length 262144
+PASS: packets from 172.20.0.13 observed on firewall eth0
+
+----- trustedge-lab-printer (172.20.0.14) -----
+networks: lab_lan=172.20.0.14 
+routes:
+default via 172.20.0.2 dev eth0 
+172.20.0.0/24 dev eth0 proto kernel scope link src 172.20.0.14 
+default gateway: 172.20.0.2
+dns wan-sink: no-dns-alias
+HTTP http://172.21.0.11/ping -> HTTP 200
+firewall eth0 rx_packets delta=55
+tcpdump lines (src device ↔ WAN):
+20
+13:02:29.879414 IP 172.20.0.14.38270 > 172.21.0.11.80: Flags [S], seq 3605355428, win 64240, options [mss 1460,sackOK,TS val 3614605270 ecr 0,nop,wscale 7], length 0
+13:02:29.879464 IP 172.21.0.11.80 > 172.20.0.14.38270: Flags [S.], seq 850434510, ack 3605355429, win 65160, options [mss 1460,sackOK,TS val 1782040289 ecr 3614605270,nop,wscale 7], length 0
+13:02:29.879478 IP 172.20.0.14.38270 > 172.21.0.11.80: Flags [.], ack 1, win 502, options [nop,nop,TS val 3614605270 ecr 1782040289], length 0
+13:02:29.879518 IP 172.20.0.14.38270 > 172.21.0.11.80: Flags [P.], seq 1:80, ack 1, win 502, options [nop,nop,TS val 3614605270 ecr 1782040289], length 79: HTTP: GET /ping HTTP/1.1
+13:02:29.879526 IP 172.21.0.11.80 > 172.20.0.14.38270: Flags [.], ack 80, win 509, options [nop,nop,TS val 1782040289 ecr 3614605270], length 0
+tcpdump-read-stderr:
+reading from file /tmp/prove_172.20.0.14.pcap, link-type EN10MB (Ethernet), snapshot length 262144
+PASS: packets from 172.20.0.14 observed on firewall eth0
+
+===== Controlled block test (thermo) =====
+thermo tier=QUARANTINE HTTP=000000 (expect 200 if TRUSTED)
+laptop tier=QUARANTINE-or-200 HTTP=200 (expect not 200 if QUARANTINE)
+NOTE: block contrast depends on current tiers (thermo=QUARANTINE/000000 laptop=200)
+
+PASS=5 FAIL=0
+report: /Users/nihaarikapv/cursor/trustedge-phase2-integration/lab/results/firewall_path_proof.txt

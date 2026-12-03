@@ -1,0 +1,8 @@
+Stage 5.2 related suite (host wire + Stage 5.1 physical/tee/ipc/dashboard):
+79 passed in 19.94s
+
+Stage 5.2 host runtime wire only:
+13 passed in 16.66s
+
+Full integration repo suite:
+2 failed, 246 passed, 2 skipped (same pre-existing failures)

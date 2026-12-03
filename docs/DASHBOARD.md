@@ -2,6 +2,10 @@
 
 The dashboard is bundled with the Python gateway and served at `http://127.0.0.1:8080/`. No frontend build step, Node runtime on the Pi, cloud hosting, CDN, external fonts or remote chart libraries are needed. HTML/CSS/JavaScript assets are included in the installed Python wheel.
 
+## Phase 1 dashboard (compatibility UI)
+
+The original Phase 1 HTML dashboard is served at `http://127.0.0.1:8080/phase1` with a compatibility API under `/p1/*`. Sign in with seeded Phase 1 JWT users (`admin` / `operator` / `viewer`) using passwords from the environment (`TRUSTEDGE_ADMIN_PASSWORD`, and optionally `TRUSTEDGE_OPERATOR_PASSWORD` / `TRUSTEDGE_VIEWER_PASSWORD`). Do not use the gateway bearer token as a Phase 1 UI password. The Phase 2 local console remains at `/` and still uses `TRUSTEDGE_API_TOKEN`. WebSocket updates on `/p1` require the JWT as `?token=`.
+
 ## Simplest launch — no token copying
 
 On this Mac, double-click **Dashboard.command** in the workspace. Or run:
@@ -33,7 +37,7 @@ To reopen that simulation database after stopping the demo:
 .venv/bin/python -m trustedge --mode simulation --database dashboard-demo.sqlite
 ```
 
-You can also start a new empty simulation database with that command and enroll devices through the dashboard. Normal-window and simulated-scan controls appear only in simulation mode and generate one fixture window per click. A scan records a high-confidence detection and lowers trust gradually; three consecutive anomalous windows are needed for each one-tier downgrade. A benign learning window interrupts that streak. Existing saved quarantine states are preserved; use explicit release to retry a device. The model requires 50 eligible baseline windows; normal recovery requires ten qualifying detection windows.
+You can also start a new empty simulation database with that command and enroll devices through the dashboard. Normal-window and simulated-scan controls appear only in simulation mode and generate one fixture window per click. A simulated hard-rule scan forces trust to 0.1 and quarantines immediately (Phase 1 parity). Non-hard ML anomalies still need three consecutive windows per one-tier downgrade. Existing saved quarantine states are preserved; use explicit release to retry a device. The model requires 50 eligible baseline windows; normal recovery requires ten qualifying detection windows.
 
 For real Pi operation, use the reviewed hardware configuration and service from [the deployment guide](PI_DEPLOYMENT.md). Use an SSH tunnel for a remote browser instead of exposing the API:
 

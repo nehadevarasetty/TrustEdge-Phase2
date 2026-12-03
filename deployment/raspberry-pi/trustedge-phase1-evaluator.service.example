@@ -1,0 +1,78 @@
+# EXAMPLE ONLY — do not install without separate Pi commissioning authorization.
+# Observation-only physical Phase 1 evaluator. Does not enable enforcement.
+#
+# Prerequisites (operator, before enable):
+#   1. Install integration tree at TRUSTEDGE_PHASE1_INTEGRATION_ROOT
+#      (must contain physical_phase1/ and host_capture/).
+#   2. Copy phase1-export.env.example → /etc/trustedge/phase1-export.env
+#      and keep TRUSTEDGE_PHASE1_EXPORT=0 for initial commissioning.
+#   3. Ensure User=trustedge can write DB/state paths and /run/trustedge.
+#
+# Startup: binds packet + control AF_UNIX sockets, then accepts exporter clients.
+# Shutdown: systemd SIGTERM → process exits; sockets unlinked by evaluator cleanup.
+# Failure: Restart=on-failure with RestartSec=3; duplicate bind fails closed if
+#          a prior instance still holds the sockets (do not run two units).
+# Enforcement: intentionally unavailable — no CAP_NET_ADMIN / no nftables.
+
+[Unit]
+Description=TrustEdge Physical Phase 1 Evaluator (observation-only)
+Documentation=file:///opt/trustedge-phase1-integration/docs/TRUSTEDGE_STAGE_6_COMMISSIONING_READINESS.md
+After=network-online.target
+Wants=network-online.target
+# Prefer starting before host runtime export is enabled.
+Before=trustedge-runtime.service
+
+[Service]
+Type=simple
+User=trustedge
+Group=trustedge
+
+# EnvironmentFile supplies path variables used below. Leading '-' = optional file.
+EnvironmentFile=-/etc/trustedge/phase1-export.env
+
+# Explicit defaults (overridden by EnvironmentFile when present).
+Environment=TRUSTEDGE_PHASE1_EXPORT=0
+Environment=TRUSTEDGE_PHASE1_INTEGRATION_ROOT=/opt/trustedge-phase1-integration
+Environment=TRUSTEDGE_PHASE1_RELEASE_ROOT=/opt/trustedge-phase1-integration/artifacts/phase1-release-pin
+Environment=TRUSTEDGE_PHYSICAL_DB=/var/lib/trustedge/physical-phase1.sqlite
+Environment=TRUSTEDGE_PHYSICAL_STATE=/var/lib/trustedge/physical-phase1-state.json
+Environment=TRUSTEDGE_PHASE1_PACKET_SOCK=/run/trustedge/phase1-packets.sock
+Environment=TRUSTEDGE_PHASE1_CONTROL_SOCK=/run/trustedge/phase1-control.sock
+
+# Make physical_phase1 and host_capture importable (matches SubprocessEvaluatorLifecycle).
+Environment=PYTHONPATH=/opt/trustedge-phase1-integration
+
+WorkingDirectory=/opt/trustedge-phase1-integration
+
+# /run/trustedge owned by User= for AF_UNIX sockets (0750).
+RuntimeDirectory=trustedge
+RuntimeDirectoryMode=0750
+
+# State directory for SQLite + JSON (created if missing; ownership via tmpfiles or install).
+StateDirectory=trustedge
+StateDirectoryMode=0750
+
+# Use the existing Phase 2 venv (Python 3.13 + scikit-learn 1.9.0) without
+# installing packages into it. System /usr/bin/python3 lacks sklearn on Pi.
+ExecStart=/opt/trustedge/.venv/bin/python -m physical_phase1 \
+  --release-root ${TRUSTEDGE_PHASE1_RELEASE_ROOT} \
+  --db ${TRUSTEDGE_PHYSICAL_DB} \
+  --state ${TRUSTEDGE_PHYSICAL_STATE} \
+  --packet-sock ${TRUSTEDGE_PHASE1_PACKET_SOCK} \
+  --control-sock ${TRUSTEDGE_PHASE1_CONTROL_SOCK}
+
+# Bounded stop: SIGTERM, then SIGKILL after TimeoutStopSec.
+TimeoutStopSec=10
+KillMode=mixed
+Restart=on-failure
+RestartSec=3
+# Limit restart storms (duplicate-process risk if sockets stuck).
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+# Observation only — no packet capture, no firewall.
+# No AmbientCapabilities=CAP_NET_ADMIN
+# No AmbientCapabilities=CAP_NET_RAW  (evaluator is IPC consumer, not AF_PACKET)
+
+[Install]
+WantedBy=multi-user.target

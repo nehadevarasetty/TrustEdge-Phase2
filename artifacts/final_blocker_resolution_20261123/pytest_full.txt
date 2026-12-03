@@ -1,0 +1,26 @@
+........................................................................ [ 21%]
+........F........F...........ss......................................... [ 42%]
+........................................................................ [ 63%]
+..............................F.....................................FF.F [ 85%]
+...........s......................................                       [100%]
+=================================== FAILURES ===================================
+/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:703: AssertionError: 'ct state established,related accept' unexpectedly found in 'add table inet trustedge\ndelete table inet trustedge\ntable inet trustedge {\nchain input { type filter hook input priority -10; policy accept;\ntcp dport 8080 accept\nct state established,related accept\niifname "eth1" meta nfproto ipv6 drop\niifname "eth1" udp sport 68 udp dport 67 accept\niifname "eth1" ip daddr 192.168.50.1 udp dport 53 limit rate 10/minute accept\niifname "eth1" ip daddr 192.168.50.1 tcp dport 53 limit rate 10/minute accept\niifname "eth1" drop\n}\nchain forward { type filter hook forward priority -10; policy accept;\niifname "eth1" meta nfproto ipv6 drop\noifname "eth1" meta nfproto ipv6 drop\niifname "eth1" ip saddr != 192.168.50.0/24 drop\niifname "eth1" ip saddr 192.168.50.2 ip daddr 192.168.50.1 udp dport 53 accept\noifname "eth1" ip daddr 192.168.50.2 ip saddr 192.168.50.1 udp sport 53 ct state established accept\niifname "eth1" ip saddr 192.168.50.2 drop\noifname "eth1" ip daddr 192.168.50.2 drop\niifname "eth1" drop\noifname "eth1" drop\n}\n}\n'
+/Users/nihaarikapv/cursor/trustedge-phase2-integration/host_capture/ipc.py:269: PermissionError: [Errno 1] Operation not permitted
+/Users/nihaarikapv/cursor/trustedge-phase2-integration/host_capture/ipc.py:269: PermissionError: [Errno 1] Operation not permitted
+/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:866: AssertionError: <EvaluatorState.FAILED: 'FAILED'> != <EvaluatorState.RUNNING: 'RUNNING'>
+/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:866: AssertionError: <EvaluatorState.FAILED: 'FAILED'> != <EvaluatorState.RUNNING: 'RUNNING'>
+/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:866: AssertionError: <EvaluatorState.FAILED: 'FAILED'> != <EvaluatorState.RUNNING: 'RUNNING'>
+=============================== warnings summary ===============================
+tests/test_baseline_densify.py::CameraDensifyTests::test_camera_densify_keeps_nonvolume_diagnostic_detectable
+  /Users/nihaarikapv/cursor/trustedge-phase2-integration/.venv/lib/python3.11/site-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (1000) reached and the optimization hasn't converged yet.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_gateway.py::PolicyTests::test_ordering_and_destination_constraints_and_atomic_batch
+FAILED tests/test_host_capture_ipc.py::IpcTests::test_send_and_recv_packet_control
+FAILED tests/test_stage51_adversarial.py::IpcFramingTests::test_stream_length_prefix_roundtrip
+FAILED tests/test_stage53_lifecycle_and_put_nowait.py::EvaluatorLifecycleTests::test_start_stop_running
+FAILED tests/test_stage53_lifecycle_and_put_nowait.py::EndToEndSynthetic53::test_packet_reaches_evaluator_state
+FAILED tests/test_stage5_final_e2e.py::Stage5FinalE2E::test_full_path_put_nowait_to_dashboard
+6 failed, 329 passed, 3 skipped, 1 warning in 84.18s (0:01:24)

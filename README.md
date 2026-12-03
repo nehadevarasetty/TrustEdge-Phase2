@@ -51,7 +51,7 @@ The launcher saves its simulation state in `dashboard-local.sqlite` and reuses i
 
 Use the dashboard to inspect devices, view trust and traffic history, explore the animated topology, and try the clearly labeled simulation buttons. You can also enroll devices, edit expected destinations, release quarantine with a reason, restart learning, and remove devices through the dashboard.
 
-- One scan lowers trust and records a detection; it does not force immediate quarantine. Repeated suspicious windows validate one-tier downgrades.
+- A hard-rule detection (for example a port scan) forces trust to 0.1 and quarantines immediately, matching Phase 1. Non-hard ML anomalies still require three consecutive windows and move one tier at a time.
 - **Release to cautious** is the explicit way to give a reviewed quarantined device limited access again.
 - **Rebaseline** starts learning again and does not release quarantine.
 - “Confirmed policy” in simulation means the simulation accepted the decision; no real firewall was changed.
@@ -64,11 +64,17 @@ To start a separate demonstration without deleting the existing one, choose an u
 
 Simulation never starts live capture or changes the host firewall. Simulation and live databases cannot be used interchangeably. The simple launcher always starts simulation; attaching a Pi or a device does not turn it into live operation.
 
-For all seven dashboard pages, access details, and troubleshooting, see the [dashboard guide](docs/DASHBOARD.md).
+For all seven dashboard pages, access details, and troubleshooting, see the [dashboard guide](docs/DASHBOARD.md). The original Phase 1 UI is also available at `/phase1` (compatibility API under `/p1`); the Phase 2 console stays at `/`.
+
+## Docker Compose lab (local only)
+
+For Phase 1-style multi-container evaluation on this machine, see [`lab/README.md`](lab/README.md). The lab runs the Phase 2 backend with Phase 1 LAN/WAN device containers. It does not replace Pi deployment and does not enable cloud telemetry.
+
+Optional local PostgreSQL (administrator auth, Alembic migrations, SQLite→PG migration utility): see [`docs/POSTGRESQL_ADMIN.md`](docs/POSTGRESQL_ADMIN.md). Default operation remains SQLite until `TRUSTEDGE_DATABASE_URL` is set. Do not cut over the live Pi database without a separate approval.
 
 ## Raspberry Pi deployment
 
-Deployment is prepared for a Pi 4 with built-in Ethernet WAN and a USB Ethernet LAN. It uses native Python/systemd, local dnsmasq and nftables, with no Docker or cloud services. See [the deployment guide](docs/PI_DEPLOYMENT.md) for wiring, configuration, artifact installation and hardware acceptance tests.
+Deployment is prepared for a Pi 4/5 with built-in Ethernet WAN and a USB Ethernet LAN. Phase A software runs local-first on the Pi (SQLite + nftables + Phase 1 dashboard) with **no TrustEdge cloud telemetry**. See [Phase A software release](docs/PHASE_A_SOFTWARE_RELEASE.md) for architecture, telemetry removal, schema, backup/restore, and what remains for physical IoT commissioning. See also [the deployment guide](docs/PI_DEPLOYMENT.md).
 
 Generate deployment files without changing your host network:
 
@@ -102,7 +108,7 @@ The default detector now integrates Phase 1's **14-feature extraction, StandardS
 
 ## Policy and recovery semantics
 
-- A hard-rule detection scores 1.0 without forcing trust to 0.1. EWMA degradation, three consecutive anomalous windows and one-tier downgrades govern the response; recovery requires ten qualifying normal windows.
+- A hard-rule detection scores 1.0, forces trust to 0.1, and quarantines immediately (Phase 1 parity). Non-hard ML anomalies use EWMA plus three consecutive windows with one-tier downgrades. Quarantine does not auto-recover; use explicit release. See [policy corrections](docs/POLICY_CORRECTIONS.md).
 - Enrollment begins CAUTIOUS. TRUSTED allows outbound traffic and established replies. CAUTIOUS allows rate-limited HTTP/HTTPS only to explicitly configured destinations, plus configured DNS. QUARANTINE allows only configured DNS; local DHCP remains available. Per-rule limits are packet rates, not bandwidth shaping.
 - Rules are ordered explicitly within a single nft batch. No broad established-flow rule bypasses quarantine. Both forward directions are restricted, so an existing connection cannot continue through a tier downgrade. Unknown devices remain denied after deletion.
 - Desired policy is committed before enforcement. `applied_tier` changes only after a zero exit status from nft. Rejections, missing binaries and timeouts return HTTP 503 and mark the service unready; intent survives for retry. A timeout is an uncertain outcome, never reported as success.

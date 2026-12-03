@@ -23,8 +23,12 @@ def host_health(database_path):
     except (OSError, ValueError):
         pass
     disk = shutil.disk_usage(Path(database_path).resolve().parent)
+    try:
+        load_average = list(os.getloadavg())
+    except OSError:
+        load_average = None
     return dict(uptime_seconds=int(time.monotonic()-STARTED), cpu_count=os.cpu_count(),
-                load_average=list(os.getloadavg()), memory=memory, temperature_c=temperature,
+                load_average=load_average, memory=memory, temperature_c=temperature,
                 disk=dict(total=disk.total, free=disk.free))
 
 
@@ -80,15 +84,34 @@ def main():
             seed_demo(gateway)
         gateway.reconcile()
         token, code = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+        # Phase 1 UI (/) uses JWT users. Seed admin only for this simulation process
+        # when no password was provided via the environment; never write the password to disk.
+        admin_password = os.environ.get('TRUSTEDGE_ADMIN_PASSWORD', '').strip()
+        if not admin_password:
+            # Ephemeral lab bootstrap — never print the password. Operator must
+            # set TRUSTEDGE_ADMIN_PASSWORD or run: python -m trustedge.bootstrap_admin
+            admin_password = secrets.token_urlsafe(18)
+            os.environ['TRUSTEDGE_ADMIN_PASSWORD'] = admin_password
+            # Write once to a mode-0600 file next to the DB for local lab retrieval.
+            secret_path = Path(args.database).with_suffix('.admin.password')
+            secret_path.write_text(admin_password + '\n')
+            secret_path.chmod(0o600)
+            print(f'Phase 1 admin password written to {secret_path} (mode 0600; not echoed).',
+                  flush=True)
         server = LocalServer(('127.0.0.1',args.port),gateway,token,'simulation',pairing_code=code)
         worker = threading.Thread(target=server.serve_forever,daemon=True)
         worker.start()
-        url = f'http://127.0.0.1:{server.server_port}/#pair={code}'
-        print('Opening the local simulation dashboard. Automatic sign-in is enabled.',flush=True)
+        phase1 = f'http://127.0.0.1:{server.server_port}/'
+        phase2 = f'http://127.0.0.1:{server.server_port}/v2/#pair={code}'
+        print('Opening the Phase 1 dashboard (default UI).',flush=True)
         print('Keep this window open. Press Ctrl+C to stop. No hardware or real firewall is used.',flush=True)
-        if not webbrowser.open(url):
-            print('Browser could not open automatically. Open this single-use local link within two minutes:',flush=True)
-            print(url,flush=True)
+        print(f'Phase 1 UI: {phase1}',flush=True)
+        print('Phase 1 login: admin (password from TRUSTEDGE_ADMIN_PASSWORD or .admin.password file)',
+              flush=True)
+        print(f'Phase 2 console (optional): {phase2}',flush=True)
+        if not webbrowser.open(phase1):
+            print('Browser could not open automatically. Open the Phase 1 UI:',flush=True)
+            print(phase1,flush=True)
         while worker.is_alive():
             worker.join(timeout=.5)
     except KeyboardInterrupt:
