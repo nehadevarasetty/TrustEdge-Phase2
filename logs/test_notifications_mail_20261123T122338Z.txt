@@ -1,0 +1,29 @@
+.........FFF                                                             [100%]
+=================================== FAILURES ===================================
+__________ NotificationMailTests.test_smtp_unavailable_does_not_raise __________
+tests/test_notifications_mail.py:190: in test_smtp_unavailable_does_not_raise
+    self.assertTrue(ok)  # queued
+    ^^^^^^^^^^^^^^^^^^^
+E   AssertionError: False is not true
+------------------------------ Captured log call -------------------------------
+WARNING  trustedge.notifications:notifications.py:375 smtp_backend_refused_placeholder_recipient set TRUSTEDGE_EMAIL_TO
+___________ NotificationMailTests.test_storage_event_hook_sends_mail ___________
+tests/test_notifications_mail.py:244: in test_storage_event_hook_sends_mail
+    box = self._wait_mail(1)
+          ^^^^^^^^^^^^^^^^^^
+tests/test_notifications_mail.py:147: in _wait_mail
+    self.fail(f'expected {n} mail(s), got {len(self.server.mailbox)}')
+E   AssertionError: expected 1 mail(s), got 0
+------------------------------ Captured log call -------------------------------
+WARNING  trustedge.notifications:notifications.py:375 smtp_backend_refused_placeholder_recipient set TRUSTEDGE_EMAIL_TO
+___ NotificationMailTests.test_tier_changed_delivers_with_device_and_context ___
+tests/test_notifications_mail.py:158: in test_tier_changed_delivers_with_device_and_context
+    self.assertTrue(ok)
+E   AssertionError: False is not true
+------------------------------ Captured log call -------------------------------
+WARNING  trustedge.notifications:notifications.py:375 smtp_backend_refused_placeholder_recipient set TRUSTEDGE_EMAIL_TO
+=========================== short test summary info ============================
+FAILED tests/test_notifications_mail.py::NotificationMailTests::test_smtp_unavailable_does_not_raise
+FAILED tests/test_notifications_mail.py::NotificationMailTests::test_storage_event_hook_sends_mail
+FAILED tests/test_notifications_mail.py::NotificationMailTests::test_tier_changed_delivers_with_device_and_context
+3 failed, 9 passed in 4.20s

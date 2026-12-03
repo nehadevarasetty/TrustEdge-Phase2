@@ -83,6 +83,16 @@ def reconstruct_baseline_if_bundle(device, densify_volume_tail=True):
         raise RecoveryError('train_if returned unexpected schema')
     if bundle.get('sklearn_version') != sklearn.__version__:
         raise RecoveryError('train_if sklearn_version mismatch with runtime')
+    # Preserve trustworthy training cadence when reconstructing IF from baseline.
+    from .detection import _coerce_window_seconds
+    info = device.get('model_info') or {}
+    prior = (_coerce_window_seconds(info.get('window_seconds'))
+             or _coerce_window_seconds(device.get('window_seconds')))
+    if prior is None:
+        raise RecoveryError(
+            'cannot reconstruct model without trustworthy window_seconds metadata; '
+            'explicit live rebaseline required')
+    bundle['window_seconds'] = prior
     bundle['identity'] = (epoch, generation)
     # Explicitly ensure no AE leak from any caller mutation.
     bundle.pop('ae_model', None)

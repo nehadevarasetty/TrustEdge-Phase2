@@ -1,0 +1,43 @@
+{
+  "repo_root": "/Users/nihaarikapv/cursor/trustedge-phase2-integration",
+  "branch": "phase-a-software-release",
+  "host_runtime_in_this_repo": false,
+  "candidates": [
+    {
+      "path": "/Users/nihaarikapv/cursor/trustedge-phase2-nihaarika/src",
+      "pi_service_exists": true,
+      "collector_exists": true,
+      "pi_service_sha256": "b5900f265f1c222a4dafe17980f8093081185d91271c6b79654f9b7c15720707",
+      "has_single_packet_queue": true,
+      "has_phase1_tee": false,
+      "has_export_env": false
+    },
+    {
+      "path": "/Users/nihaarikapv/cursor/trustedge-pi-metadata-retention/src",
+      "pi_service_exists": true,
+      "collector_exists": true,
+      "pi_service_sha256": "b5900f265f1c222a4dafe17980f8093081185d91271c6b79654f9b7c15720707",
+      "has_single_packet_queue": true,
+      "has_phase1_tee": false,
+      "has_export_env": false
+    },
+    {
+      "path": "/Users/nihaarikapv/trustedge-deploy/src",
+      "pi_service_exists": true,
+      "collector_exists": true,
+      "pi_service_sha256": "b5900f265f1c222a4dafe17980f8093081185d91271c6b79654f9b7c15720707",
+      "has_single_packet_queue": true,
+      "has_phase1_tee": false,
+      "has_export_env": false
+    }
+  ],
+  "primary": {
+    "path": "/Users/nihaarikapv/cursor/trustedge-phase2-nihaarika/src",
+    "pi_service_exists": true,
+    "collector_exists": true,
+    "pi_service_sha256": "b5900f265f1c222a4dafe17980f8093081185d91271c6b79654f9b7c15720707",
+    "has_single_packet_queue": true,
+    "has_phase1_tee": false,
+    "has_export_env": false
+  }
+}

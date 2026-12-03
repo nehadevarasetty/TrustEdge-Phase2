@@ -1,0 +1,7 @@
+table inet trustedge {
+	set quarantine_mac {
+		type ether_addr
+		counter
+		comment "Persistent TrustEdge MAC quarantine; removed only by a manual lift"
+	}
+}

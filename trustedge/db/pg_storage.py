@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any
@@ -62,7 +63,10 @@ class PgStorage:
         self.engine = create_db_engine(url)
         self._Session = sessionmaker(bind=self.engine, expire_on_commit=False, autoflush=False)
         Base.metadata.create_all(self.engine)
-        self._session: Session | None = None
+        # ThreadingHTTPServer handles requests concurrently. Thread-local Sessions
+        # are only held across an explicit transaction(); standalone reads use
+        # ephemeral checkouts so concurrent dashboard polls cannot exhaust the pool.
+        self._local = threading.local()
         self.db = _SessionProxy(self)  # limited sqlite-like execute for rare call sites
         with self.transaction():
             existing = self.get_meta('mode')
@@ -75,12 +79,67 @@ class PgStorage:
             self.set_meta('backend', 'postgresql')
 
     def _s(self) -> Session:
-        if self._session is None:
-            self._session = self._Session()
-        return self._session
+        session = getattr(self._local, 'session', None)
+        if session is None:
+            session = self._Session()
+            self._local.session = session
+        return session
+
+    def _tx_depth(self) -> int:
+        return int(getattr(self._local, 'tx_depth', 0) or 0)
+
+    @contextmanager
+    def _ephemeral(self):
+        """Checkout for a standalone read; always returned to the pool.
+
+        Nested inside transaction() reuses the thread-local write Session.
+        """
+        if self._tx_depth() > 0:
+            yield self._s()
+            return
+        session = self._Session()
+        try:
+            yield session
+        finally:
+            try:
+                if session.in_transaction():
+                    session.rollback()
+            except Exception:
+                try:
+                    session.rollback()
+                except Exception:
+                    pass
+            session.close()
+
+    def release_thread(self) -> None:
+        """Close this thread's Session so QueuePool connections are returned.
+
+        ThreadingHTTPServer reuses worker threads; keeping a Session across
+        requests holds a pool checkout and starves concurrent dashboard polls.
+
+        Always rollback before close: SQLAlchemy autobegin leaves read-only
+        SELECTs in an open transaction ("idle in transaction"), which still
+        occupies a pool slot until rollback/close.
+        """
+        session = getattr(self._local, 'session', None)
+        if session is None:
+            return
+        try:
+            try:
+                if session.in_transaction():
+                    session.rollback()
+            except Exception:
+                try:
+                    session.rollback()
+                except Exception:
+                    pass
+            session.close()
+        finally:
+            self._local.session = None
 
     @contextmanager
     def transaction(self):
+        self._local.tx_depth = self._tx_depth() + 1
         session = self._s()
         try:
             yield session
@@ -88,15 +147,22 @@ class PgStorage:
         except Exception:
             session.rollback()
             raise
+        finally:
+            self._local.tx_depth = max(0, self._tx_depth() - 1)
+            if self._tx_depth() <= 0:
+                # Return checkout promptly after write paths (window flush, events).
+                # HTTP handlers still call release_thread() in api.Handler.finally.
+                self.release_thread()
 
     def devices(self) -> dict:
-        rows = self._s().execute(select(Device)).scalars().all()
-        out = {}
-        for row in rows:
-            state = dict(row.state or {})
-            state['ip'] = row.ip
-            out[row.ip] = state
-        return out
+        with self._ephemeral() as session:
+            rows = session.execute(select(Device)).scalars().all()
+            out = {}
+            for row in rows:
+                state = dict(row.state or {})
+                state['ip'] = row.ip
+                out[row.ip] = state
+            return out
 
     def save(self, device: dict):
         ip = device['ip']
@@ -144,8 +210,9 @@ class PgStorage:
         mac = normalize_mac(mac)
         if not mac:
             return None
-        row = self._s().get(DeviceMac, mac)
-        return row.ip if row else None
+        with self._ephemeral() as session:
+            row = session.get(DeviceMac, mac)
+            return row.ip if row else None
 
     def find_device_by_mac(self, mac):
         ip = self.find_ip_by_mac(mac)
@@ -191,11 +258,13 @@ class PgStorage:
         return new_ip
 
     def model(self, ip):
-        row = self._s().get(DeviceModel, ip)
-        return bytes(row.payload) if row else None
+        with self._ephemeral() as session:
+            row = session.get(DeviceModel, ip)
+            return bytes(row.payload) if row else None
 
     def has_model(self, ip):
-        return self._s().get(DeviceModel, ip) is not None
+        with self._ephemeral() as session:
+            return session.get(DeviceModel, ip) is not None
 
     def save_model(self, ip, payload):
         session = self._s()
@@ -233,6 +302,12 @@ class PgStorage:
             ))
         session.flush()
         self._prune_events()
+        # Lab SMTP notifications (MailHog). Never raise into detection path.
+        try:
+            from ..notifications import notify_event
+            notify_event(**detail)
+        except Exception:
+            pass
 
     def _prune_events(self):
         session = self._s()
@@ -261,16 +336,17 @@ class PgStorage:
             q = select(DetectionEvent).where(
                 DetectionEvent.action.in_(tuple(actions))
             ).order_by(DetectionEvent.id.desc()).limit(limit)
-        rows = self._s().execute(q).scalars().all()
-        out = []
-        for row in rows:
-            item = dict(row.detail or {})
-            item['id'] = row.id
-            item['timestamp'] = _ts_str(row.ts)
-            if row.action and 'action' not in item:
-                item['action'] = row.action
-            out.append(item)
-        return out
+        with self._ephemeral() as session:
+            rows = session.execute(q).scalars().all()
+            out = []
+            for row in rows:
+                item = dict(row.detail or {})
+                item['id'] = row.id
+                item['timestamp'] = _ts_str(row.ts)
+                if row.action and 'action' not in item:
+                    item['action'] = row.action
+                out.append(item)
+            return out
 
     def record_window(self, ip, **detail):
         session = self._s()
@@ -297,8 +373,16 @@ class PgStorage:
         if ip:
             q = select(FeatureWindow).where(FeatureWindow.ip == ip).order_by(
                 FeatureWindow.id.desc()).limit(limit)
-        rows = self._s().execute(q).scalars().all()
-        return [dict(id=r.id, ip=r.ip, timestamp=_ts_str(r.ts), **(r.detail or {})) for r in rows]
+        with self._ephemeral() as session:
+            rows = session.execute(q).scalars().all()
+            return [dict(id=r.id, ip=r.ip, timestamp=_ts_str(r.ts), **(r.detail or {})) for r in rows]
+
+    def window_classification_counts(self, ip):
+        """Cumulative normal/bad counts from retained windows (not streaks)."""
+        from trustedge.window_counts import count_from_rows
+        # Cap at per-device retention so we never invent history beyond storage.
+        rows = self.windows(ip, WINDOWS_PER_DEVICE)
+        return count_from_rows(rows, physical=False)
 
     def record_enforcement(self, *, action, result, ip=None, desired_tier=None,
                            applied_tier=None, rule_id=None, counters=None,
@@ -320,12 +404,13 @@ class PgStorage:
         if ip:
             q = select(EnforcementEvent).where(EnforcementEvent.ip == ip).order_by(
                 EnforcementEvent.id.desc()).limit(limit)
-        rows = self._s().execute(q).scalars().all()
-        return [dict(
-            id=r.id, timestamp=_ts_str(r.ts), ip=r.ip, desired_tier=r.desired_tier,
-            applied_tier=r.applied_tier, action=r.action, result=r.result,
-            rule_id=r.rule_id, counters=r.counters, detail=r.detail, error=r.error,
-        ) for r in rows]
+        with self._ephemeral() as session:
+            rows = session.execute(q).scalars().all()
+            return [dict(
+                id=r.id, timestamp=_ts_str(r.ts), ip=r.ip, desired_tier=r.desired_tier,
+                applied_tier=r.applied_tier, action=r.action, result=r.result,
+                rule_id=r.rule_id, counters=r.counters, detail=r.detail, error=r.error,
+            ) for r in rows]
 
     def record_health(self, component, status, detail=None):
         session = self._s()
@@ -341,9 +426,10 @@ class PgStorage:
         if component:
             q = select(SystemHealth).where(SystemHealth.component == component).order_by(
                 SystemHealth.id.desc()).limit(limit)
-        rows = self._s().execute(q).scalars().all()
-        return [dict(id=r.id, timestamp=_ts_str(r.ts), component=r.component,
-                     status=r.status, detail=r.detail) for r in rows]
+        with self._ephemeral() as session:
+            rows = session.execute(q).scalars().all()
+            return [dict(id=r.id, timestamp=_ts_str(r.ts), component=r.component,
+                         status=r.status, detail=r.detail) for r in rows]
 
     def checkpoint(self, mode='PASSIVE'):
         return {'backend': 'postgresql', 'mode': mode, 'note': 'no WAL checkpoint required'}
@@ -357,19 +443,31 @@ class PgStorage:
             return f'error: {exc}'
 
     def counts(self):
-        s = self._s()
-        return dict(
-            devices=s.execute(select(func.count()).select_from(Device)).scalar() or 0,
-            models=s.execute(select(func.count()).select_from(DeviceModel)).scalar() or 0,
-            windows=s.execute(select(func.count()).select_from(FeatureWindow)).scalar() or 0,
-            events=s.execute(select(func.count()).select_from(DetectionEvent)).scalar() or 0,
-            users=s.execute(select(func.count()).select_from(Administrator)).scalar() or 0,
-            enforcement=s.execute(select(func.count()).select_from(EnforcementEvent)).scalar() or 0,
-        )
+        with self._ephemeral() as s:
+            return dict(
+                devices=s.execute(select(func.count()).select_from(Device)).scalar() or 0,
+                models=s.execute(select(func.count()).select_from(DeviceModel)).scalar() or 0,
+                windows=s.execute(select(func.count()).select_from(FeatureWindow)).scalar() or 0,
+                events=s.execute(select(func.count()).select_from(DetectionEvent)).scalar() or 0,
+                users=s.execute(select(func.count()).select_from(Administrator)).scalar() or 0,
+                enforcement=s.execute(select(func.count()).select_from(EnforcementEvent)).scalar() or 0,
+            )
 
     def diagnostics(self):
+        # Never nest a pool checkout (ping) under an open thread-local Session —
+        # that deadlocks when pool_size+overflow is already exhausted.
+        self.release_thread()
         health = ping_database(self.engine)
         last_fw = self.latest_health('firewall', limit=1)
+        pool = {
+            'size': self.engine.pool.size(),
+            'checked_in': self.engine.pool.checkedin(),
+            'checked_out': self.engine.pool.checkedout(),
+        }
+        try:
+            pool['overflow'] = self.engine.pool.overflow()
+        except Exception:
+            pass
         return {
             'path': self.path,
             'backend': 'postgresql',
@@ -385,32 +483,31 @@ class PgStorage:
                 'enforcement_total': ENFORCEMENT_TOTAL,
             },
             'last_firewall_health': last_fw[0] if last_fw else None,
-            'pool': {
-                'size': self.engine.pool.size(),
-                'checked_in': self.engine.pool.checkedin(),
-                'checked_out': self.engine.pool.checkedout(),
-            },
+            'pool': pool,
         }
 
     def user_count(self):
-        return self._s().execute(select(func.count()).select_from(Administrator)).scalar() or 0
+        with self._ephemeral() as session:
+            return session.execute(select(func.count()).select_from(Administrator)).scalar() or 0
 
     def list_users(self):
-        rows = self._s().execute(
-            select(Administrator).order_by(Administrator.username)).scalars().all()
-        return [{'username': r.username, 'role': r.role,
-                 'created_at': _ts_str(r.created_at)} for r in rows]
+        with self._ephemeral() as session:
+            rows = session.execute(
+                select(Administrator).order_by(Administrator.username)).scalars().all()
+            return [{'username': r.username, 'role': r.role,
+                     'created_at': _ts_str(r.created_at)} for r in rows]
 
     def get_user(self, username):
-        row = self._s().get(Administrator, username)
-        if not row or row.disabled:
-            return None
-        return {
-            'username': row.username,
-            'password_hash': row.password_hash,
-            'role': row.role,
-            'created_at': _ts_str(row.created_at),
-        }
+        with self._ephemeral() as session:
+            row = session.get(Administrator, username)
+            if not row or row.disabled:
+                return None
+            return {
+                'username': row.username,
+                'password_hash': row.password_hash,
+                'role': row.role,
+                'created_at': _ts_str(row.created_at),
+            }
 
     def create_user(self, username, password_hash, role):
         if role not in ('admin', 'operator', 'viewer'):
@@ -447,8 +544,9 @@ class PgStorage:
         return res.rowcount > 0
 
     def get_meta(self, key, default=None):
-        row = self._s().get(MetadataRow, key)
-        return row.value if row else default
+        with self._ephemeral() as session:
+            row = session.get(MetadataRow, key)
+            return row.value if row else default
 
     def set_meta(self, key, value):
         session = self._s()
@@ -470,13 +568,14 @@ class PgStorage:
             username=username, client_ip=client_ip, success=success, detail=detail))
 
     def recent_failed_logins(self, username, since: datetime) -> int:
-        return self._s().execute(
-            select(func.count()).select_from(LoginAttempt).where(
-                LoginAttempt.username == username,
-                LoginAttempt.success.is_(False),
-                LoginAttempt.ts >= since,
-            )
-        ).scalar() or 0
+        with self._ephemeral() as session:
+            return session.execute(
+                select(func.count()).select_from(LoginAttempt).where(
+                    LoginAttempt.username == username,
+                    LoginAttempt.success.is_(False),
+                    LoginAttempt.ts >= since,
+                )
+            ).scalar() or 0
 
     def create_auth_session(self, jti, username, role, expires_at, client_ip=None, user_agent=None):
         self._s().add(AuthSession(
@@ -496,14 +595,18 @@ class PgStorage:
             ).values(revoked_at=datetime.now(timezone.utc)))
 
     def session_revoked(self, jti) -> bool:
-        row = self._s().execute(select(AuthSession).where(AuthSession.jti == jti)).scalar_one_or_none()
-        return bool(row and row.revoked_at)
+        with self._ephemeral() as session:
+            row = session.execute(
+                select(AuthSession).where(AuthSession.jti == jti)
+            ).scalar_one_or_none()
+            return bool(row and row.revoked_at)
 
     def list_auth_sessions(self, username, limit=50):
-        rows = self._s().execute(
-            select(AuthSession).where(AuthSession.username == username)
-            .order_by(AuthSession.id.desc()).limit(limit)
-        ).scalars().all()
+        with self._ephemeral() as session:
+            rows = session.execute(
+                select(AuthSession).where(AuthSession.username == username)
+                .order_by(AuthSession.id.desc()).limit(limit)
+            ).scalars().all()
         return [dict(
             id=r.id, jti=r.jti, role=r.role, created_at=_ts_str(r.created_at),
             expires_at=_ts_str(r.expires_at), revoked=bool(r.revoked_at),
@@ -511,31 +614,32 @@ class PgStorage:
         ) for r in rows]
 
     def admin_audit(self, limit=100):
-        rows = self._s().execute(
-            select(AdminAuditLog).order_by(AdminAuditLog.id.desc()).limit(limit)
-        ).scalars().all()
-        return [dict(
-            id=r.id, timestamp=_ts_str(r.ts), username=r.username, action=r.action,
-            target=r.target, detail=r.detail, result=r.result,
-        ) for r in rows]
+        limit = max(1, min(int(limit), 1000))
+        with self._ephemeral() as session:
+            rows = session.execute(
+                select(AdminAuditLog).order_by(AdminAuditLog.id.desc()).limit(limit)
+            ).scalars().all()
+            return [dict(
+                id=r.id, timestamp=_ts_str(r.ts), username=r.username, action=r.action,
+                target=r.target, detail=r.detail, result=r.result,
+            ) for r in rows]
 
     def record_backup(self, path, ok, detail=None):
         with self.transaction():
             self._s().add(BackupRecord(path=path, ok=ok, detail=detail, backend='postgresql'))
 
     def last_backup(self):
-        row = self._s().execute(
-            select(BackupRecord).order_by(BackupRecord.id.desc()).limit(1)
-        ).scalar_one_or_none()
-        if not row:
-            return None
-        return dict(id=row.id, timestamp=_ts_str(row.ts), path=row.path, ok=row.ok,
-                    detail=row.detail)
+        with self._ephemeral() as session:
+            row = session.execute(
+                select(BackupRecord).order_by(BackupRecord.id.desc()).limit(1)
+            ).scalar_one_or_none()
+            if not row:
+                return None
+            return dict(id=row.id, timestamp=_ts_str(row.ts), path=row.path, ok=row.ok,
+                        detail=row.detail)
 
     def close(self):
-        if self._session is not None:
-            self._session.close()
-            self._session = None
+        self.release_thread()
         self.engine.dispose()
 
 

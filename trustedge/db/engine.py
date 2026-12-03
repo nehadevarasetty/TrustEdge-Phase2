@@ -8,10 +8,10 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-# Raspberry Pi 5: keep pools small to avoid memory pressure.
-DEFAULT_POOL_SIZE = 3
-DEFAULT_MAX_OVERFLOW = 2
-DEFAULT_POOL_TIMEOUT = 30
+# Raspberry Pi 5: modest pools; ephemeral read sessions keep checkout brief.
+DEFAULT_POOL_SIZE = 5
+DEFAULT_MAX_OVERFLOW = 5
+DEFAULT_POOL_TIMEOUT = 15
 DEFAULT_POOL_RECYCLE = 1800
 
 
@@ -41,6 +41,8 @@ def create_db_engine(url: str | None = None, *, echo: bool = False) -> Engine:
         max_overflow=max(0, min(max_overflow, 8)),
         pool_timeout=DEFAULT_POOL_TIMEOUT,
         pool_recycle=DEFAULT_POOL_RECYCLE,
+        # Ensure returned connections never stay "idle in transaction".
+        pool_reset_on_return='rollback',
         connect_args={
             'connect_timeout': int(os.environ.get('TRUSTEDGE_DB_CONNECT_TIMEOUT', '10')),
         },

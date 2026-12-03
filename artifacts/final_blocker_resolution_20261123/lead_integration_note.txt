@@ -1,0 +1,1 @@
+Lead integration verify touch — if this file exists, Write tool can update canonical artifacts.

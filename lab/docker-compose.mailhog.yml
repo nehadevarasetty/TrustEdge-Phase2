@@ -1,0 +1,95 @@
+# MailHog overlay for Phase 1 notification capture (lab only).
+# ALWAYS include this file with base + physical overlays (see trustedge-lab.service.example):
+#   docker compose -f docker-compose.yml \
+#     -f docker-compose.physical-phase1.yml \
+#     -f docker-compose.mailhog.yml up -d
+#
+# SMTP: 1025 on internal Compose `db` network only (not published to the host).
+# Web UI: 127.0.0.1:8025 on the host.
+# Inbox: MH_STORAGE=maildir on named volume mailhog-maildir (survives recreate; do not -v).
+# Does not touch physical SQLite writers, nftables, or LIVE enforcement.
+
+# Host port publish requires a non-internal network. Compose `db` is internal
+# (SMTP isolation) — so MailHog also joins a tiny UI-only bridge for 8025.
+networks:
+  mailui:
+    driver: bridge
+    enable_ipv6: false
+    # Not internal: allows 127.0.0.1:8025 publish. No LAN/WAN attachment.
+
+volumes:
+  # Durable MailHog inbox (maildir). Never docker volume rm / compose down -v this.
+  mailhog-maildir:
+
+services:
+  mailhog:
+    # Upstream mailhog/mailhog:v1.0.1 is linux/amd64-only (exec format error on Pi).
+    # Multi-arch rebuild of the same MailHog v1.0.1 binary for linux/arm64 + amd64.
+    # Pinned digest verified on this host (arm64). Supports MH_STORAGE=maildir (upstream CONFIG).
+    image: rijoanul/mailhog@sha256:515a967524d07f7d07e0816f65ff7417935686f7fda3ad5ca7de5dfeb0db2135
+    platform: linux/arm64
+    container_name: trustedge-lab-mailhog
+    restart: unless-stopped
+    # Lab-only: named volumes are root-owned; MailHog's default uid 1000 cannot create maildir.
+    user: "0:0"
+    environment:
+      - MH_STORAGE=maildir
+      - MH_MAILDIR_PATH=/maildir
+    volumes:
+      - mailhog-maildir:/maildir
+    networks:
+      db:
+        ipv4_address: 172.22.0.25
+        aliases: [mailhog]
+      mailui: {}
+    expose:
+      - "8025"
+      - "1025"
+    ports:
+      # UI localhost-only. SMTP (1025) stays off the host publish list.
+      - "127.0.0.1:8025:8025"
+    # Isolated from lab-lan / physical eth1 capture path.
+    # SMTP listens on container :1025 — reachable only via Compose network `db`.
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8025/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+
+  firewall:
+    environment:
+      # Backend: mailhog (lab default) | smtp (authenticated external — secrets via host env file)
+      - TRUSTEDGE_EMAIL_BACKEND=${TRUSTEDGE_EMAIL_BACKEND:-mailhog}
+      - TRUSTEDGE_SMTP_HOST=${TRUSTEDGE_SMTP_HOST:-mailhog}
+      - TRUSTEDGE_SMTP_PORT=${TRUSTEDGE_SMTP_PORT:-1025}
+      - TRUSTEDGE_SMTP_USERNAME=${TRUSTEDGE_SMTP_USERNAME:-}
+      - TRUSTEDGE_SMTP_PASSWORD=${TRUSTEDGE_SMTP_PASSWORD:-}
+      - TRUSTEDGE_SMTP_USE_TLS=${TRUSTEDGE_SMTP_USE_TLS:-0}
+      - TRUSTEDGE_SMTP_USE_SSL=${TRUSTEDGE_SMTP_USE_SSL:-0}
+      # Prefer TRUSTEDGE_EMAIL_*; SMTP_* kept for backward compatibility.
+      - TRUSTEDGE_EMAIL_FROM=${TRUSTEDGE_EMAIL_FROM:-trustedge@lab.local}
+      - TRUSTEDGE_EMAIL_TO=${TRUSTEDGE_EMAIL_TO:-operator@lab.local}
+      - TRUSTEDGE_SMTP_FROM=${TRUSTEDGE_SMTP_FROM:-trustedge@lab.local}
+      - TRUSTEDGE_SMTP_TO=${TRUSTEDGE_SMTP_TO:-operator@lab.local}
+      - TRUSTEDGE_MAIL_ENABLED=${TRUSTEDGE_MAIL_ENABLED:-1}
+      - TRUSTEDGE_SMTP_TIMEOUT=${TRUSTEDGE_SMTP_TIMEOUT:-10}
+      # Suppress repeated physical ML anomaly emails (seconds per MAC); hard rules / tier changes unaffected.
+      - TRUSTEDGE_ANOMALY_EMAIL_COOLDOWN_SEC=${TRUSTEDGE_ANOMALY_EMAIL_COOLDOWN_SEC:-900}
+      - TRUSTEDGE_PHYSICAL_EVENTS_SIDECAR=/var/lib/trustedge-host/physical-phase1-events.json
+      - TRUSTEDGE_PHYSICAL_DB=/var/lib/trustedge-host/physical-phase1.sqlite
+      # Host-persisted watermark (directory bind below). Atomic os.replace()-safe.
+      - TRUSTEDGE_PHYSICAL_NOTIFY_WATERMARK=/var/lib/trustedge/notify/physical-notify-watermark.json
+    depends_on:
+      mailhog:
+        condition: service_started
+    volumes:
+      # Notification + event-hook modules (image predates these files).
+      - /opt/trustedge-phase1-dashboard/trustedge/notifications.py:/opt/trustedge/trustedge/notifications.py:ro
+      - /opt/trustedge-phase1-dashboard/trustedge/physical_notify_watch.py:/opt/trustedge/trustedge/physical_notify_watch.py:ro
+      - /opt/trustedge-phase1-dashboard/trustedge/__main__.py:/opt/trustedge/trustedge/__main__.py:ro
+      - /opt/trustedge-phase1-dashboard/trustedge/storage.py:/opt/trustedge/trustedge/storage.py:ro
+      - /opt/trustedge-phase1-dashboard/trustedge/db/pg_storage.py:/opt/trustedge/trustedge/db/pg_storage.py:ro
+      # Host dir for watermark (create before first start; writable by container root).
+      # Host path: /var/lib/trustedge/notify/physical-notify-watermark.json
+      - /var/lib/trustedge/notify:/var/lib/trustedge/notify

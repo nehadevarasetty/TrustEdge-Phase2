@@ -53,12 +53,16 @@ x-device-env: &device-env
   TRUSTEDGE_DNS_IP: "172.21.0.12"
 
 x-device-common: &device-common
+  # Runtime crash recovery is Docker's job. systemd trustedge-lab.service is
+  # oneshot boot bring-up only — do not add a second reconciler.
+  restart: unless-stopped
   cap_add:
     - NET_ADMIN
   environment:
     <<: *device-env
   volumes:
     - ./containers/_common/ensure_gateway.sh:/ensure_gateway.sh:ro
+    - ./containers/_common/device_behavior.sh:/device_behavior.sh:ro
   depends_on:
     firewall:
       condition: service_healthy
@@ -71,6 +75,8 @@ services:
     image: trustedge-lab-firewall:local
     container_name: trustedge-lab-firewall
     hostname: firewall
+    # Match device policy: Docker restarts crashed gateway; systemd only boots the stack.
+    restart: unless-stopped
     cap_add:
       - NET_ADMIN
       - NET_RAW
@@ -102,6 +108,9 @@ services:
       - TRUSTEDGE_LAN_IP=172.20.0.2
       - TRUSTEDGE_WAN_IP=172.21.0.2
       - TRUSTEDGE_SUBNET=172.20.0.0/24
+      # Fixed WAN service IPs for Network Map (lab + Pi lab-on-pi). Devices use the same via x-device-env.
+      - TRUSTEDGE_WEBSERVER_IP=172.21.0.10
+      - TRUSTEDGE_SINK_IP=172.21.0.11
       - TRUSTEDGE_DNS_IP=172.21.0.12
       # Lab-only wall-clock acceleration of real capture windows (Phase 1 default remains 60s).
       - TRUSTEDGE_WINDOW_SECONDS=${TRUSTEDGE_WINDOW_SECONDS:-5}
@@ -112,6 +121,9 @@ services:
       - TRUSTEDGE_DB_CONNECT_TIMEOUT=${TRUSTEDGE_DB_CONNECT_TIMEOUT:-10}
       # SQLite path retained on lab-db as migration/rollback source only.
       - TRUSTEDGE_DATABASE=/var/lib/trustedge/lab.sqlite
+      # Optional physical bridge (enabled by deployment/raspberry-pi/docker-compose.physical-bridge.yml on Pi).
+      - TRUSTEDGE_PHYSICAL_SNAPSHOT_PATH=${TRUSTEDGE_PHYSICAL_SNAPSHOT_PATH:-/var/lib/trustedge-host/phase2-dashboard-state.json}
+      - TRUSTEDGE_PHYSICAL_DEVICES_PATH=${TRUSTEDGE_PHYSICAL_DEVICES_PATH:-/etc/trustedge-host/devices.json}
     volumes:
       - lab-db:/var/lib/trustedge
     deploy:
@@ -184,6 +196,10 @@ services:
     build: ./containers/laptop
     container_name: trustedge-lab-laptop
     hostname: laptop
+    volumes:
+      - ./containers/_common/ensure_gateway.sh:/ensure_gateway.sh:ro
+      - ./containers/_common/device_behavior.sh:/device_behavior.sh:ro
+      - ./containers/laptop/traffic_gen.sh:/traffic_gen.sh:ro
     networks:
       lan:
         ipv4_address: 172.20.0.10
@@ -194,6 +210,10 @@ services:
     build: ./containers/iot-camera
     container_name: trustedge-lab-iot-camera
     hostname: iot-camera
+    volumes:
+      - ./containers/_common/ensure_gateway.sh:/ensure_gateway.sh:ro
+      - ./containers/_common/device_behavior.sh:/device_behavior.sh:ro
+      - ./containers/iot-camera/traffic_gen.sh:/traffic_gen.sh:ro
     networks:
       lan:
         ipv4_address: 172.20.0.11
@@ -204,6 +224,10 @@ services:
     build: ./containers/iot-thermostat
     container_name: trustedge-lab-iot-thermostat
     hostname: iot-thermostat
+    volumes:
+      - ./containers/_common/ensure_gateway.sh:/ensure_gateway.sh:ro
+      - ./containers/_common/device_behavior.sh:/device_behavior.sh:ro
+      - ./containers/iot-thermostat/traffic_gen.sh:/traffic_gen.sh:ro
     networks:
       lan:
         ipv4_address: 172.20.0.12
@@ -214,6 +238,10 @@ services:
     build: ./containers/phone
     container_name: trustedge-lab-phone
     hostname: phone
+    volumes:
+      - ./containers/_common/ensure_gateway.sh:/ensure_gateway.sh:ro
+      - ./containers/_common/device_behavior.sh:/device_behavior.sh:ro
+      - ./containers/phone/traffic_gen.sh:/traffic_gen.sh:ro
     networks:
       lan:
         ipv4_address: 172.20.0.13
@@ -224,6 +252,10 @@ services:
     build: ./containers/printer
     container_name: trustedge-lab-printer
     hostname: printer
+    volumes:
+      - ./containers/_common/ensure_gateway.sh:/ensure_gateway.sh:ro
+      - ./containers/_common/device_behavior.sh:/device_behavior.sh:ro
+      - ./containers/printer/traffic_gen.sh:/traffic_gen.sh:ro
     networks:
       lan:
         ipv4_address: 172.20.0.14
@@ -233,6 +265,7 @@ services:
     build: ./containers/webserver
     container_name: trustedge-lab-webserver
     hostname: webserver
+    restart: unless-stopped
     networks:
       wan:
         ipv4_address: 172.21.0.10
@@ -249,6 +282,7 @@ services:
     build: ./containers/wan-sink
     container_name: trustedge-lab-wan-sink
     hostname: wan-sink
+    restart: unless-stopped
     networks:
       wan:
         ipv4_address: 172.21.0.11
@@ -265,6 +299,7 @@ services:
     build: ./containers/dns
     container_name: trustedge-lab-dns
     hostname: dns
+    restart: unless-stopped
     networks:
       wan:
         ipv4_address: 172.21.0.12

@@ -1,0 +1,22 @@
+HOST CAPTURE FLOW (canonical trustedge-phase2-nihaarika)
+========================================================
+VERIFIED BY SOURCE INSPECTION
+
+1. LanCollector._run / LinuxAFPacketCapture
+   - socket.AF_PACKET, SOCK_RAW, ETH_P_ALL
+   - bind(lan_interface); select+recvfrom
+2. parse_ethernet_frame(frame, timestamp) -> PacketMetadata | None
+   - IPv4 total_length; tcp_syn = SYN and not ACK
+3. output.put_nowait(metadata)  # Full -> dropped_packets++
+4a. EXPORT OFF (default):
+    capture.output is feature_engine.input_queue (same object)
+4b. EXPORT ON (TRUSTEDGE_PHASE1_EXPORT=1):
+    capture.output = source_queue
+    NonBlockingPhase1Tee: Phase2 put then Phase1 put_nowait
+    feature_engine.input_queue = phase2_queue
+    Phase1Exporter threads -> AF_UNIX (SEQPACKET or framed STREAM)
+5. SlidingFeatureEngine._run: input_queue.get(timeout=0.25)
+6. RuntimeOrchestrator consumes FeatureWindow (Phase 2 scoring/enforcement path UNCHANGED)
+
+Physical Phase 1 evaluator: separate process (not started by pi_service).
+enforcement_available=false for Phase 1 observation.

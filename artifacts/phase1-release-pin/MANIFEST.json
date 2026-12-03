@@ -1,0 +1,97 @@
+{
+  "schema": "physical-phase1-release-pin-v1",
+  "release_root": "/Users/nihaarikapv/cursor/trustedge-phase2-integration/artifacts/phase1-release-pin",
+  "sklearn_version": "1.6.1",
+  "required": {
+    "trustedge/detection.py": {
+      "sha256": "01fa5d2fb926d16445ff970af44bf8ddb84c883e85cd566f8e0a26a25edee720",
+      "expected": "01fa5d2fb926d16445ff970af44bf8ddb84c883e85cd566f8e0a26a25edee720",
+      "match": true
+    },
+    "trustedge/simulation.py": {
+      "sha256": "41c82572add8d79e3ea2479891b2c190a1a9f375e81c9e90ed151851525b8fc4",
+      "expected": "41c82572add8d79e3ea2479891b2c190a1a9f375e81c9e90ed151851525b8fc4",
+      "match": true
+    },
+    "trustedge/trust.py": {
+      "sha256": "dce7ee464a4725c108578e82ff40e55db109000fc39ef2151e6c5edccb75bbfa",
+      "expected": "dce7ee464a4725c108578e82ff40e55db109000fc39ef2151e6c5edccb75bbfa",
+      "match": true
+    },
+    "trustedge/features.py": {
+      "sha256": "4a7a030f7b0d587a41bc5a3df0d3f8355c4364c5df3fa55020418ea59d7f8845",
+      "expected": "4a7a030f7b0d587a41bc5a3df0d3f8355c4364c5df3fa55020418ea59d7f8845",
+      "match": true
+    },
+    "trustedge/signatures.py": {
+      "sha256": "05b94aee795c5f0c6cfc0a96a4ac3e1de20fe8caa7f38de4dbb31166de3b5a96",
+      "expected": "05b94aee795c5f0c6cfc0a96a4ac3e1de20fe8caa7f38de4dbb31166de3b5a96",
+      "match": true
+    },
+    "trustedge/service.py": {
+      "sha256": "8849b0115491bf4d79b6057133ca1e0f975c5e3064980e14d1b1d64e3660277c",
+      "expected": "8849b0115491bf4d79b6057133ca1e0f975c5e3064980e14d1b1d64e3660277c",
+      "match": true
+    },
+    "trustedge/registry.py": {
+      "sha256": "ab420ad788bd4f897db6cba0c0c3ea06fb30acd0b8cbcea28360260be84539b7",
+      "expected": "ab420ad788bd4f897db6cba0c0c3ea06fb30acd0b8cbcea28360260be84539b7",
+      "match": true
+    },
+    "trustedge/storage.py": {
+      "sha256": "b708d6fe361fda780dc3884606f5d26feaaa10467b661e2e049ea7037bd2ef22",
+      "expected": "b708d6fe361fda780dc3884606f5d26feaaa10467b661e2e049ea7037bd2ef22",
+      "match": true
+    }
+  },
+  "imported_paths": {
+    "features": "/Users/nihaarikapv/cursor/trustedge-phase2-integration/artifacts/phase1-release-pin/trustedge/features.py",
+    "signatures": "/Users/nihaarikapv/cursor/trustedge-phase2-integration/artifacts/phase1-release-pin/trustedge/signatures.py",
+    "detection": "/Users/nihaarikapv/cursor/trustedge-phase2-integration/artifacts/phase1-release-pin/trustedge/detection.py",
+    "trust": "/Users/nihaarikapv/cursor/trustedge-phase2-integration/artifacts/phase1-release-pin/trustedge/trust.py"
+  },
+  "working_tree_algo_hashes": {
+    "detection.py": "d01b2a1f16d2aedd3928b25cc438e3f61a48a29cfb9140bcbef68d7fa2cd8365",
+    "simulation.py": "41c82572add8d79e3ea2479891b2c190a1a9f375e81c9e90ed151851525b8fc4",
+    "trust.py": "1733c7ec312819e5c8b181fd56d46ecac46ab15788ef6dafe42e42e6573012cb",
+    "features.py": "4a7a030f7b0d587a41bc5a3df0d3f8355c4364c5df3fa55020418ea59d7f8845",
+    "signatures.py": "05b94aee795c5f0c6cfc0a96a4ac3e1de20fe8caa7f38de4dbb31166de3b5a96",
+    "service.py": "1bcd0f16bfc9f2eb77a8e3ae93f29fd7b1fe4caa23ffaa7fff6570bd88720149",
+    "registry.py": "ab420ad788bd4f897db6cba0c0c3ea06fb30acd0b8cbcea28360260be84539b7",
+    "storage.py": "b708d6fe361fda780dc3884606f5d26feaaa10467b661e2e049ea7037bd2ef22"
+  },
+  "pin_vs_wt": {
+    "detection.py": {
+      "pin_matches_expected": true,
+      "wt_equals_pin": false
+    },
+    "simulation.py": {
+      "pin_matches_expected": true,
+      "wt_equals_pin": true
+    },
+    "trust.py": {
+      "pin_matches_expected": true,
+      "wt_equals_pin": false
+    },
+    "features.py": {
+      "pin_matches_expected": true,
+      "wt_equals_pin": true
+    },
+    "signatures.py": {
+      "pin_matches_expected": true,
+      "wt_equals_pin": true
+    },
+    "service.py": {
+      "pin_matches_expected": true,
+      "wt_equals_pin": false
+    },
+    "registry.py": {
+      "pin_matches_expected": true,
+      "wt_equals_pin": true
+    },
+    "storage.py": {
+      "pin_matches_expected": true,
+      "wt_equals_pin": true
+    }
+  }
+}

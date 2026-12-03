@@ -1,0 +1,549 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"/><style>
+@page { size: A4; margin: 18mm 16mm 20mm 16mm;
+  @bottom-center { content: "TrustEdge — page " counter(page); font-size: 9pt; color: #444; }
+  @top-right { content: "lab / academic"; font-size: 8pt; color: #666; } }
+html { font-size: 10.5pt; }
+body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; line-height: 1.45; color: #111; }
+h1 { font-size: 18pt; color: #1a365d; border-bottom: 2px solid #1a365d; page-break-before: always; }
+h1:first-of-type { page-break-before: avoid; }
+h2 { font-size: 13pt; color: #1a365d; page-break-after: avoid; }
+h3 { font-size: 11.5pt; color: #2c5282; page-break-after: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 0.7em 0 1em; font-size: 9pt; }
+th, td { border: 1px solid #cbd5e0; padding: 4px 6px; vertical-align: top; }
+th { background: #edf2f7; }
+code { font-family: Menlo, Consolas, monospace; font-size: 8.5pt; background: #f7fafc; }
+pre { background: #f7fafc; border: 1px solid #e2e8f0; padding: 8px; font-size: 8pt; white-space: pre-wrap; word-break: break-word; page-break-inside: avoid; }
+blockquote { border-left: 3px solid #2c5282; margin-left: 0; padding: 4px 10px; background: #ebf8ff; }
+</style></head><body><h1 id="trustedge-complete-mac-development-and-deployment-guide">TrustEdge — Complete Mac Development and Deployment Guide</h1>
+<p><strong>Document date:</strong> 2026-12-02 10:58 UTC<br />
+<strong>Audience:</strong> Developers operating primarily from macOS, with Raspberry Pi for physical deployment<br />
+<strong>Companion:</strong> Master Technical Documentation Parts 21 / 15 / 16<br />
+<strong>Source of truth:</strong> <code>README.md</code>, <code>START_HERE.md</code>, <code>lab/README.md</code>, <code>docs/FINAL_EXECUTION_RUNBOOK.md</code>, <code>pyproject.toml</code></p>
+<hr />
+<h2 id="a-mac-environment-preparation">A. Mac environment preparation</h2>
+<h3 id="verified-requirements">Verified requirements</h3>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Requirement</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>macOS version</td>
+<td><strong>Not pinned</strong> in repo (UNVERIFIED specific OS release)</td>
+<td>No <code>MACOSX_DEPLOYMENT_TARGET</code> / OS matrix in CI</td>
+</tr>
+<tr>
+<td>Python</td>
+<td><strong>3.11 preferred</strong>; project supports <strong>≥3.10,&lt;3.14</strong></td>
+<td><code>START_HERE.md</code>, <code>pyproject.toml</code> <code>requires-python</code></td>
+</tr>
+<tr>
+<td>Node.js / npm</td>
+<td><strong>Not required</strong> — Phase 1/2 UI is static HTML/JS with vendored Chart.js</td>
+<td>No <code>package.json</code> in repo</td>
+</tr>
+<tr>
+<td>Package managers</td>
+<td>Homebrew useful for Python/Docker; <code>pip</code> inside venv</td>
+<td>README / common Mac practice</td>
+</tr>
+<tr>
+<td>Git</td>
+<td>Required to clone</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td>Docker Desktop</td>
+<td>Required for <code>lab/</code> Compose demos</td>
+<td><code>lab/README.md</code></td>
+</tr>
+<tr>
+<td>Docker Compose</td>
+<td>Via Docker Desktop (<code>docker compose</code>)</td>
+<td><code>lab/README.md</code></td>
+</tr>
+<tr>
+<td>Virtualenv</td>
+<td><code>.venv</code> via <code>python3.11 -m venv</code></td>
+<td>README</td>
+</tr>
+<tr>
+<td>Dependencies</td>
+<td><code>pip install -e .</code> (+ optional <code>.[dev]</code> for pytest)</td>
+<td><code>pyproject.toml</code></td>
+</tr>
+<tr>
+<td>Environment variables</td>
+<td>See <code>.env.example</code> and <code>lab/.env</code> (gitignored)</td>
+<td><code>.env.example</code></td>
+</tr>
+<tr>
+<td>Permissions</td>
+<td>AF_UNIX sockets for some tests; Docker Desktop running for lab</td>
+<td>Observed IPC tests need bind permission</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>Internet for first pip install / image pull; lab subnets <code>172.20/21/22</code> free</td>
+<td>lab README</td>
+</tr>
+</tbody>
+</table>
+<h3 id="architecture-note-apple-silicon-vs-intel">Architecture note (Apple Silicon vs Intel)</h3>
+<ul>
+<li>Prefer native arm64 Python 3.11 on Apple Silicon.</li>
+<li>MailHog overlay pins <code>platform: linux/arm64</code> with multi-arch notes (<code>lab/docker-compose.mailhog.yml</code>).</li>
+<li>Do <strong>not</strong> copy Mac <code>.venv</code> to the Pi — recreate on device (README).</li>
+</ul>
+<h3 id="git-setup-mac-terminal">Git setup (Mac terminal)</h3>
+<pre><code class="language-sh">git --version
+# Configure identity locally if needed (do not change global config unless you intend to):
+# git config user.name &quot;Your Name&quot;
+# git config user.email &quot;you@example.com&quot;
+</code></pre>
+<h3 id="docker-desktop">Docker Desktop</h3>
+<ol>
+<li>Install Docker Desktop for Mac.</li>
+<li>Start Docker Desktop and wait until the engine is running.</li>
+<li>Verify:</li>
+</ol>
+<pre><code class="language-sh">docker version
+docker compose version
+</code></pre>
+<hr />
+<h2 id="b-initial-setup-from-a-fresh-mac">B. Initial setup from a fresh Mac</h2>
+<p>Run these <strong>on the Mac terminal</strong>, in order. Commands are from the repository docs — do not invent alternatives.</p>
+<h3 id="1-clone-the-repository">1. Clone the repository</h3>
+<p>Use your actual remote URL (GitHub/Cursor Origin). Example pattern:</p>
+<pre><code class="language-sh">git clone &lt;YOUR_TRUSTEDGE_REMOTE_URL&gt; trustedge-phase2-integration
+</code></pre>
+<p>If the folder already exists on disk, skip clone.</p>
+<h3 id="2-enter-the-project-directory">2. Enter the project directory</h3>
+<pre><code class="language-sh">cd trustedge-phase2-integration
+</code></pre>
+<h3 id="3-checking-dependencies">3. Checking dependencies</h3>
+<pre><code class="language-sh">python3.11 --version
+docker version
+git status
+ls README.md START_HERE.md lab/README.md
+</code></pre>
+<h3 id="4-creating-the-python-virtual-environment">4. Creating the Python virtual environment</h3>
+<pre><code class="language-sh">python3.11 -m venv .venv
+</code></pre>
+<h3 id="5-installing-python-dependencies">5. Installing Python dependencies</h3>
+<pre><code class="language-sh">.venv/bin/python -m pip install -e .
+# Optional for pytest:
+.venv/bin/python -m pip install -e '.[dev]'
+</code></pre>
+<h3 id="6-installing-frontend-dependencies">6. Installing frontend dependencies</h3>
+<p><strong>Not applicable.</strong> There is no npm/Node frontend toolchain. UI assets ship under <code>trustedge/static/</code>.</p>
+<h3 id="7-configuring-environment-variables">7. Configuring environment variables</h3>
+<pre><code class="language-sh">cp .env.example .env
+# Edit .env locally — never commit real secrets.
+# For Docker lab, also create lab/.env (gitignored) as described in lab/README.md:
+</code></pre>
+<p>Lab first-time example from <code>lab/README.md</code>:</p>
+<pre><code class="language-sh">cd lab
+export TRUSTEDGE_API_TOKEN=&quot;$(python3 -c 'import secrets; print(secrets.token_hex(24))')&quot;
+export TRUSTEDGE_ADMIN_PASSWORD='lab-admin-password'   # lab-only documented example
+echo &quot;$TRUSTEDGE_API_TOKEN&quot; &gt; .env.token   # local only; gitignored
+# Prefer writing a proper lab/.env rather than exporting forever
+cd ..
+</code></pre>
+<blockquote>
+<p>Redact and rotate any real passwords. The string above is the <strong>documented lab example</strong>, not a production secret.</p>
+</blockquote>
+<h3 id="8-preparing-databases">8. Preparing databases</h3>
+<ul>
+<li><strong>Local simulation dashboard:</strong> creates <code>dashboard-local.sqlite</code> automatically on first launch.</li>
+<li><strong>Docker lab Postgres:</strong> created by Compose volume <code>lab-pg-data</code> when lab starts.</li>
+<li><strong>Physical SQLite:</strong> lives on the Pi at <code>/var/lib/trustedge/physical-phase1.sqlite</code> — not created by Mac setup.</li>
+</ul>
+<p>Optional local Postgres admin path: see <code>docs/POSTGRESQL_ADMIN.md</code> (Alembic). Do not cut over Pi DB without approval.</p>
+<h3 id="9-starting-docker-containers">9. Starting Docker containers</h3>
+<pre><code class="language-sh">cd lab
+bash scripts/prepare_mac_demo.sh   # preferred: preserves volumes
+# or first-time:
+# docker compose up --build -d
+bash scripts/lab_status.sh
+</code></pre>
+<p>Wait until firewall health is healthy (<code>lab/README.md</code>).</p>
+<h3 id="10-starting-backend-services">10. Starting backend services</h3>
+<p><strong>Docker lab backend</strong> is the <code>firewall</code> container (started by Compose).</p>
+<p><strong>Local simulation backend/API</strong> (no Docker, no host firewall changes):</p>
+<pre><code class="language-sh">cd /path/to/trustedge-phase2-integration
+.venv/bin/python -m trustedge.dashboard
+# or with free port:
+.venv/bin/python -m trustedge.dashboard --port 8081
+</code></pre>
+<p>Alternatively double-click <code>Dashboard.command</code> on macOS.</p>
+<h3 id="11-starting-the-frontend">11. Starting the frontend</h3>
+<p>Frontend is served by the same Python process / lab firewall — <strong>no separate <code>npm start</code></strong>.</p>
+<h3 id="12-opening-the-dashboard">12. Opening the dashboard</h3>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Local simulation</td>
+<td>printed by launcher / typically <code>http://127.0.0.1:8080/</code></td>
+</tr>
+<tr>
+<td>Lab Phase 2 console</td>
+<td><code>http://127.0.0.1:8080/</code></td>
+</tr>
+<tr>
+<td>Lab Phase 1 UI</td>
+<td><code>http://127.0.0.1:5001/phase1</code></td>
+</tr>
+<tr>
+<td>Pi physical (from Mac browser)</td>
+<td><code>http://192.168.31.19:5001/phase1</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="13-verifying-the-complete-system">13. Verifying the complete system</h3>
+<pre><code class="language-sh"># Mac unit tests (safe)
+.venv/bin/python -m compileall -q trustedge physical_phase1 host_capture tests
+.venv/bin/python -m unittest discover -s tests -v
+
+# Lab status (Mac, from lab/)
+bash scripts/lab_status.sh
+curl -sS -m 5 http://127.0.0.1:5001/p1/status | head
+curl -sS -m 5 -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5001/phase1
+</code></pre>
+<hr />
+<h2 id="c-normal-project-startup-and-shutdown">C. Normal project startup and shutdown</h2>
+<h3 id="startup-order-docker-lab">Startup order (Docker lab)</h3>
+<ol>
+<li>Start <strong>Docker Desktop</strong>.</li>
+<li><code>cd lab &amp;&amp; bash scripts/prepare_mac_demo.sh</code> (or <code>docker compose up -d</code>).</li>
+<li>Wait for <strong>postgres</strong> then <strong>firewall</strong> healthy.</li>
+<li>Export matching <code>TRUSTEDGE_API_TOKEN</code> and run <code>bash scripts/enroll_lab_devices.sh</code> if devices missing.</li>
+<li>Open dashboard URLs.</li>
+<li>Optional: <code>bash scripts/comm_smoke_test.sh</code>, <code>bash scripts/prove_firewall_path.sh</code>.</li>
+</ol>
+<h3 id="startup-order-local-simulation-only">Startup order (local simulation only)</h3>
+<ol>
+<li>Activate/use <code>.venv</code>.</li>
+<li><code>.venv/bin/python -m trustedge.dashboard</code>.</li>
+<li>Browser opens / use printed URL.</li>
+</ol>
+<h3 id="useful-commands-mac-lab">Useful commands (Mac / <code>lab/</code>)</h3>
+<pre><code class="language-sh">docker compose ps
+docker compose logs --tail 100 firewall postgres
+docker compose restart firewall          # safe restart single service
+docker compose down                      # stop, KEEP volumes
+# NEVER casually: docker compose down -v
+bash scripts/lab_status.sh
+</code></pre>
+<h3 id="health-checks">Health checks</h3>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Containers</td>
+<td><code>docker compose ps</code> / <code>lab_status.sh</code></td>
+</tr>
+<tr>
+<td>API</td>
+<td><code>curl http://127.0.0.1:5001/p1/status</code></td>
+</tr>
+<tr>
+<td>Frontend</td>
+<td><code>curl -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5001/phase1</code></td>
+</tr>
+<tr>
+<td>DB (lab)</td>
+<td><code>docker compose logs postgres</code> / enroll success</td>
+</tr>
+<tr>
+<td>Network</td>
+<td><code>bash scripts/prove_firewall_path.sh</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="local-backend-without-docker">Local backend without Docker</h3>
+<pre><code class="language-sh">.venv/bin/python -m trustedge --mode simulation --database simulation.sqlite
+# Requires TRUSTEDGE_API_TOKEN in env for non-dashboard API clients (README)
+</code></pre>
+<hr />
+<h2 id="d-mac-raspberry-pi-workflow">D. Mac ↔ Raspberry Pi workflow</h2>
+<h3 id="command-environments-never-mix">Command environments (never mix)</h3>
+<table>
+<thead>
+<tr>
+<th>Environment</th>
+<th>Prompt cue</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Mac terminal</strong></td>
+<td>local zsh</td>
+<td><code>cd lab</code>, <code>curl 192.168.31.19</code>, <code>ssh rpi '…'</code></td>
+</tr>
+<tr>
+<td><strong>Pi SSH terminal</strong></td>
+<td>after <code>ssh rpi</code></td>
+<td><code>systemctl</code>, <code>journalctl</code>, <code>ip neigh</code>, sqlite RO</td>
+</tr>
+<tr>
+<td><strong>Windows PowerShell</strong></td>
+<td>Windows host on IoT LAN</td>
+<td>prepared <code>*.ps1</code> only</td>
+</tr>
+<tr>
+<td><strong>Docker container</strong></td>
+<td><code>docker exec -it …</code></td>
+<td>rare debug inside firewall</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ssh-into-the-pi-mac">SSH into the Pi (Mac)</h3>
+<p>Documented alias pattern (<code>docs/FINAL_EXECUTION_RUNBOOK.md</code>):</p>
+<pre><code class="language-sh"># ~/.ssh/config
+# Host rpi
+#   HostName 192.168.31.19
+#   IdentityFile ~/.ssh/id_ed25519
+
+ssh -o BatchMode=yes -o ConnectTimeout=8 rpi 'hostname; date -u; uptime'
+</code></pre>
+<h3 id="connectivity-dashboard-services-mac-pi">Connectivity / dashboard / services (Mac + Pi)</h3>
+<pre><code class="language-sh"># Mac
+curl -sS -m 5 -o /dev/null -w 'phase1=%{http_code}\n' http://192.168.31.19:5001/phase1
+curl -sS -m 5 http://192.168.31.19:5001/p1/status
+open http://192.168.31.19:5001/phase1   # browser on Mac
+
+# Pi via SSH from Mac
+ssh rpi 'systemctl is-active trustedge-phase1-evaluator.service trustedge-runtime.service trustedge-lab.service trustedge.service'
+ssh rpi 'test -e /var/lib/trustedge/physical-enforcement.live &amp;&amp; echo MARKER=present || echo MARKER=absent'
+ssh rpi 'journalctl -u trustedge-runtime.service --since today --no-pager | tail -40'
+ssh rpi 'ip neigh show dev eth1'
+</code></pre>
+<h3 id="transfer-approved-scripts-mac-pi">Transfer approved scripts (Mac → Pi)</h3>
+<p>Prefer <code>scp</code>/<code>rsync</code> of <strong>already-reviewed</strong> files only:</p>
+<pre><code class="language-sh">scp lab/scripts/prepared_physical_attacks/windows_preflight_validate.ps1 rpi:/tmp/
+# Do not deploy unreviewed patches; do not enable LIVE
+</code></pre>
+<h3 id="compare-docker-vs-physical">Compare Docker vs physical</h3>
+<ul>
+<li>Mac lab dashboard: Docker Simulation mode / <code>127.0.0.1:5001</code>.</li>
+<li>Pi physical: Physical Device Observation mode / <code>192.168.31.19:5001</code>.</li>
+<li>Different DBs (Postgres vs SQLite). Never enrol <code>192.168.10.*</code> into lab Postgres.</li>
+</ul>
+<h3 id="work-safely-without-modifying-physical-environment">Work safely without modifying physical environment</h3>
+<ul>
+<li>Prefer read-only SSH commands.</li>
+<li>Do not create LIVE marker; keep <code>TRUSTEDGE_PHYSICAL_ENFORCEMENT_LIVE=0</code>.</li>
+<li>Do not <code>docker compose down -v</code> on Pi lab without approval.</li>
+<li>Do not SQL-edit tiers.</li>
+<li>Do not run Windows attack scripts without separate explicit approval.</li>
+</ul>
+<hr />
+<h2 id="e-mac-specific-troubleshooting">E. Mac-specific troubleshooting</h2>
+<table>
+<thead>
+<tr>
+<th>Issue</th>
+<th>Symptom</th>
+<th>Root cause</th>
+<th>Diagnose</th>
+<th>Safe fix</th>
+<th>Verify</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Python mismatch</td>
+<td>import/sklearn errors</td>
+<td>wrong Python</td>
+<td><code>python3.11 --version</code></td>
+<td>recreate <code>.venv</code> with 3.11</td>
+<td><code>sys.version</code></td>
+</tr>
+<tr>
+<td>Missing packages</td>
+<td>ModuleNotFoundError</td>
+<td>venv incomplete</td>
+<td><code>pip show scikit-learn</code></td>
+<td><code>pip install -e .</code></td>
+<td>import sklearn</td>
+</tr>
+<tr>
+<td>pip errors</td>
+<td>SSL/network</td>
+<td>offline/proxy</td>
+<td>pip -v</td>
+<td>retry with network / wheelhouse</td>
+<td>install succeeds</td>
+</tr>
+<tr>
+<td>Broken venv</td>
+<td>weird paths</td>
+<td>copied from Pi/Mac</td>
+<td><code>which python</code></td>
+<td>delete <code>.venv</code>, recreate</td>
+<td>tests run</td>
+</tr>
+<tr>
+<td>Port in use</td>
+<td>dashboard bind fail</td>
+<td>8080 busy</td>
+<td><code>lsof -i :8080</code></td>
+<td><code>--port 8081</code></td>
+<td>page loads</td>
+</tr>
+<tr>
+<td>Docker daemon</td>
+<td>compose fail</td>
+<td>Desktop stopped</td>
+<td><code>docker info</code></td>
+<td>start Docker Desktop</td>
+<td><code>docker ps</code></td>
+</tr>
+<tr>
+<td>Compose errors</td>
+<td>YAML/project</td>
+<td>wrong cwd</td>
+<td><code>pwd</code></td>
+<td><code>cd lab</code></td>
+<td><code>compose config</code></td>
+</tr>
+<tr>
+<td>Container fail</td>
+<td>unhealthy firewall</td>
+<td>DB/token</td>
+<td><code>compose logs firewall</code></td>
+<td>restart firewall; check <code>.env</code></td>
+<td>healthy</td>
+</tr>
+<tr>
+<td>Frontend npm</td>
+<td>N/A</td>
+<td>expecting Node</td>
+<td>—</td>
+<td>use static UI</td>
+<td><code>/phase1</code> 200</td>
+</tr>
+<tr>
+<td>Node mismatch</td>
+<td>N/A</td>
+<td>—</td>
+<td>—</td>
+<td>ignore Node</td>
+<td>—</td>
+</tr>
+<tr>
+<td>DB connection</td>
+<td>lab API errors</td>
+<td>postgres down</td>
+<td>logs postgres</td>
+<td><code>compose up -d postgres</code></td>
+<td>enroll works</td>
+</tr>
+<tr>
+<td>SQLite perms</td>
+<td>physical on Pi</td>
+<td>ownership</td>
+<td><code>ls -l</code> on Pi</td>
+<td>fix on Pi as root carefully</td>
+<td>RO query</td>
+</tr>
+<tr>
+<td>Env vars</td>
+<td>401 enroll</td>
+<td>token mismatch</td>
+<td>compare lab env</td>
+<td>export same token</td>
+<td>enroll 200</td>
+</tr>
+<tr>
+<td>API errors</td>
+<td>connection refused</td>
+<td>wrong host/port</td>
+<td>curl</td>
+<td>use 127.0.0.1 lab or Pi IP</td>
+<td>status JSON</td>
+</tr>
+<tr>
+<td>CORS</td>
+<td>browser blocks</td>
+<td>rare local</td>
+<td>DevTools</td>
+<td>same-origin via served UI</td>
+<td>UI works</td>
+</tr>
+<tr>
+<td>SSH fail</td>
+<td>timeout</td>
+<td>Pi off/Wi-Fi</td>
+<td><code>ping 192.168.31.19</code></td>
+<td>check LAN/Tailscale</td>
+<td><code>ssh rpi hostname</code></td>
+</tr>
+<tr>
+<td>Pi unreachable</td>
+<td>no route</td>
+<td>wrong network</td>
+<td><code>ip route</code> Mac</td>
+<td>join mgmt LAN</td>
+<td>ping</td>
+</tr>
+<tr>
+<td>Apple Silicon images</td>
+<td>exec format</td>
+<td>amd64-only image</td>
+<td>compose logs</td>
+<td>use multi-arch / arm64 pins (MailHog note)</td>
+<td>container runs</td>
+</tr>
+<tr>
+<td>File perms</td>
+<td>EACCES</td>
+<td>sandbox/ACL</td>
+<td><code>ls -le</code></td>
+<td>fix ownership</td>
+<td>write ok</td>
+</tr>
+<tr>
+<td>Git conflicts</td>
+<td>merge issues</td>
+<td>divergent branches</td>
+<td><code>git status</code></td>
+<td>resolve carefully; no force</td>
+<td>tests pass</td>
+</tr>
+</tbody>
+</table>
+<h3 id="decision-tree-mac">Decision tree (Mac)</h3>
+<ol>
+<li>Is Docker needed? If yes → is Desktop running? If no → start it.  </li>
+<li>Is problem local simulation or lab? Check correct URL/mode.  </li>
+<li>401? Fix token/<code>data.token</code> nesting — do not weaken auth.  </li>
+<li>Tests failing on AF_UNIX? Ensure not running in a restricted sandbox; re-run on normal Terminal.  </li>
+<li>Pi issues? Confirm management LAN before changing anything on Pi.  </li>
+<li>Never “fix” mild physical demos by opening nft :8080.</li>
+</ol>
+<hr />
+<h2 id="links">Links</h2>
+<ul>
+<li>Master doc Parts 1–26  </li>
+<li><code>docs/TrustEdge_Testing_and_QA_Report.md</code>  </li>
+<li><code>docs/TrustEdge_Security_and_Data_Leakage_Audit.md</code>  </li>
+<li><code>docs/TrustEdge_Failure_Mode_and_Recovery_Manual.md</code></li>
+</ul></body></html>

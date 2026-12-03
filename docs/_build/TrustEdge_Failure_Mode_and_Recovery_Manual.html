@@ -1,0 +1,547 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"/><style>
+@page { size: A4; margin: 18mm 16mm 20mm 16mm;
+  @bottom-center { content: "TrustEdge — page " counter(page); font-size: 9pt; color: #444; }
+  @top-right { content: "lab / academic"; font-size: 8pt; color: #666; } }
+html { font-size: 10.5pt; }
+body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; line-height: 1.45; color: #111; }
+h1 { font-size: 18pt; color: #1a365d; border-bottom: 2px solid #1a365d; page-break-before: always; }
+h1:first-of-type { page-break-before: avoid; }
+h2 { font-size: 13pt; color: #1a365d; page-break-after: avoid; }
+h3 { font-size: 11.5pt; color: #2c5282; page-break-after: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 0.7em 0 1em; font-size: 9pt; }
+th, td { border: 1px solid #cbd5e0; padding: 4px 6px; vertical-align: top; }
+th { background: #edf2f7; }
+code { font-family: Menlo, Consolas, monospace; font-size: 8.5pt; background: #f7fafc; }
+pre { background: #f7fafc; border: 1px solid #e2e8f0; padding: 8px; font-size: 8pt; white-space: pre-wrap; word-break: break-word; page-break-inside: avoid; }
+blockquote { border-left: 3px solid #2c5282; margin-left: 0; padding: 4px 10px; background: #ebf8ff; }
+</style></head><body><h1 id="trustedge-failure-mode-and-recovery-manual">TrustEdge — Failure Mode and Recovery Manual</h1>
+<p><strong>Date:</strong> 2026-12-02 10:58 UTC<br />
+<strong>Perspective:</strong> Senior reliability / architecture FMEA<br />
+<strong>Fixes:</strong> marked <strong>proposed</strong> unless already implemented in code/docs  </p>
+<p>Legend: L=likelihood qualitative from evidence; I=impact.</p>
+<hr />
+<h2 id="how-to-use-this-manual">How to use this manual</h2>
+<p>For each mode: detect → contain (no LIVE) → recover using approved procedures → verify with read-only checks. Prefer official operator lift over SQL edits.</p>
+<hr />
+<h2 id="hardware-failures">Hardware failures</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Failure</th>
+<th>L</th>
+<th>I</th>
+<th>Detect</th>
+<th>Safe reproduce</th>
+<th>Existing protection</th>
+<th>Missing</th>
+<th>Recommended fix</th>
+<th>Test</th>
+<th>Fixed?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HW-01</td>
+<td>Pi power loss</td>
+<td>Med</td>
+<td>High</td>
+<td>device down; incomplete windows</td>
+<td>unplug in lab only</td>
+<td>systemd restart units</td>
+<td>battery/UPS</td>
+<td>UPS; ordered service start</td>
+<td>power-cycle runbook</td>
+<td>No</td>
+</tr>
+<tr>
+<td>HW-02</td>
+<td>SD corruption</td>
+<td>Low</td>
+<td>High</td>
+<td>boot fail; sqlite errors</td>
+<td>—</td>
+<td>WAL sqlite</td>
+<td>integrity monitors</td>
+<td>backups; A/B boot</td>
+<td>backup restore drill</td>
+<td>Partial docs</td>
+</tr>
+<tr>
+<td>HW-03</td>
+<td>eth1 unplug</td>
+<td>Med</td>
+<td>High</td>
+<td>no packets; neigh empty</td>
+<td>unplug USB NIC</td>
+<td>degraded/incomplete reasons</td>
+<td>link alert to UI</td>
+<td>dashboard link state</td>
+<td>cable pull test</td>
+<td>No</td>
+</tr>
+<tr>
+<td>HW-04</td>
+<td>Storage full</td>
+<td>Low</td>
+<td>High</td>
+<td>write errors</td>
+<td>fill lab disk carefully</td>
+<td>—</td>
+<td>disk alerts</td>
+<td>logrotate; monitor</td>
+<td>df alert test</td>
+<td>No</td>
+</tr>
+<tr>
+<td>HW-05</td>
+<td>Overheat throttle</td>
+<td>Low</td>
+<td>Med</td>
+<td>slow windows</td>
+<td>stress lab</td>
+<td>—</td>
+<td>thermal log</td>
+<td>case/heatsink</td>
+<td>—</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<h2 id="network-failures">Network failures</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Failure</th>
+<th>L</th>
+<th>I</th>
+<th>Detect</th>
+<th>Existing</th>
+<th>Missing</th>
+<th>Fix (proposed)</th>
+<th>Fixed?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NET-01</td>
+<td>DHCP IP change</td>
+<td>Med</td>
+<td>Med</td>
+<td>last_ip changes; API path by IP</td>
+<td>MAC primary physical</td>
+<td>UI confusion</td>
+<td>always key UI on MAC</td>
+<td>Partial</td>
+</tr>
+<tr>
+<td>NET-02</td>
+<td>Duplicate IP</td>
+<td>Low</td>
+<td>High</td>
+<td>ARP flap</td>
+<td>—</td>
+<td>detection</td>
+<td>alert on ARP conflict</td>
+<td>No</td>
+</tr>
+<tr>
+<td>NET-03</td>
+<td>MAC spoof/change</td>
+<td>Low</td>
+<td>High</td>
+<td>new device row</td>
+<td>MAC identity assumption</td>
+<td>802.1X</td>
+<td>document limitation</td>
+<td>No</td>
+</tr>
+<tr>
+<td>NET-04</td>
+<td>Wrong capture iface</td>
+<td>Med</td>
+<td>High</td>
+<td>zero traffic</td>
+<td>config lan_interface</td>
+<td>preflight assert</td>
+<td>unit + Pi check script</td>
+<td>Docs</td>
+</tr>
+<tr>
+<td>NET-05</td>
+<td>:8080 filtered</td>
+<td>High</td>
+<td>Med</td>
+<td>mild script fail</td>
+<td>documented</td>
+<td>auto alternate target</td>
+<td>do <strong>not</strong> open nft casually</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>NET-06</td>
+<td>Lab via .1 not .2</td>
+<td>Med</td>
+<td>High</td>
+<td>no scores</td>
+<td>ensure_gateway.sh</td>
+<td>—</td>
+<td>recreate devices</td>
+<td>Scripts exist</td>
+</tr>
+</tbody>
+</table>
+<h2 id="software-failures">Software failures</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Failure</th>
+<th>L</th>
+<th>I</th>
+<th>Detect</th>
+<th>Existing</th>
+<th>Missing</th>
+<th>Fix</th>
+<th>Fixed?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SW-01</td>
+<td>Evaluator crash</td>
+<td>Med</td>
+<td>High</td>
+<td>inactive unit; FAILED state</td>
+<td>systemd Restart=on-failure</td>
+<td>sticky degraded clarity</td>
+<td>ordered restart runbook</td>
+<td>Ops docs</td>
+</tr>
+<tr>
+<td>SW-02</td>
+<td>Runtime crash</td>
+<td>Med</td>
+<td>High</td>
+<td>no export</td>
+<td>systemd</td>
+<td>—</td>
+<td>same</td>
+<td>Ops docs</td>
+</tr>
+<tr>
+<td>SW-03</td>
+<td>IPC disconnect</td>
+<td>Med</td>
+<td>High</td>
+<td>incomplete; degraded</td>
+<td>loss/watermark handling</td>
+<td>auto-clear degraded</td>
+<td>proposed latch clear</td>
+<td><strong>Proposed</strong></td>
+</tr>
+<tr>
+<td>SW-04</td>
+<td>AF_UNIX bind fail</td>
+<td>Low*</td>
+<td>Med</td>
+<td>tests/services fail</td>
+<td>—</td>
+<td>clearer error</td>
+<td>*seen under sandbox</td>
+<td>Env</td>
+</tr>
+<tr>
+<td>SW-05</td>
+<td>Queue saturation</td>
+<td>Med</td>
+<td>Med</td>
+<td>drop counters</td>
+<td>tee put_nowait paths</td>
+<td>metrics export</td>
+<td>dashboards</td>
+<td>Partial</td>
+</tr>
+<tr>
+<td>SW-06</td>
+<td>DB lock</td>
+<td>Low</td>
+<td>Med</td>
+<td>timeouts</td>
+<td>sqlite lock + WAL</td>
+<td>—</td>
+<td>keep single writer</td>
+<td>Implemented pattern</td>
+</tr>
+<tr>
+<td>SW-07</td>
+<td>Startup order race</td>
+<td>Med</td>
+<td>High</td>
+<td>sticky IPC fail</td>
+<td>unit Before=</td>
+<td>stronger Ready=</td>
+<td>document order</td>
+<td>Docs</td>
+</tr>
+<tr>
+<td>SW-08</td>
+<td>Frontend down</td>
+<td>Med</td>
+<td>Med</td>
+<td>curl fail</td>
+<td>—</td>
+<td>—</td>
+<td>restart lab/dashboard</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ml-failures">ML failures</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Failure</th>
+<th>L</th>
+<th>I</th>
+<th>Detect</th>
+<th>Existing</th>
+<th>Missing</th>
+<th>Fix</th>
+<th>Fixed?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ML-01</td>
+<td>Model not ready</td>
+<td>High early</td>
+<td>Low</td>
+<td>learning flag</td>
+<td>baseline 50</td>
+<td>—</td>
+<td>wait traffic</td>
+<td>Implemented</td>
+</tr>
+<tr>
+<td>ML-02</td>
+<td>sklearn mismatch</td>
+<td>Med</td>
+<td>High</td>
+<td>model_compat fail</td>
+<td>stage64 gates</td>
+<td>—</td>
+<td>retrain</td>
+<td>Implemented</td>
+</tr>
+<tr>
+<td>ML-03</td>
+<td>Feature order break</td>
+<td>Low</td>
+<td>High</td>
+<td>parity tests fail</td>
+<td>FEATURE_SCHEMA</td>
+<td>CI</td>
+<td>keep pin</td>
+<td>Tests</td>
+</tr>
+<tr>
+<td>ML-04</td>
+<td>Drift / FP</td>
+<td>Med</td>
+<td>Med</td>
+<td>trust flaps</td>
+<td>densify; noise floor</td>
+<td>drift jobs</td>
+<td>rebaseline process</td>
+<td>Partial</td>
+</tr>
+<tr>
+<td>ML-05</td>
+<td>Poisoned baseline</td>
+<td>Med</td>
+<td>High</td>
+<td>bad TRUSTED</td>
+<td>hard rules during learning</td>
+<td>cleaner gating</td>
+<td>operator watch</td>
+<td>Partial</td>
+</tr>
+<tr>
+<td>ML-06</td>
+<td>Incomplete windows</td>
+<td>Med</td>
+<td>Med</td>
+<td>state INCOMPLETE</td>
+<td>MIN_PACKETS=5</td>
+<td>—</td>
+<td>fix export</td>
+<td>Implemented</td>
+</tr>
+</tbody>
+</table>
+<h2 id="security-failures">Security failures</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Failure</th>
+<th>L</th>
+<th>I</th>
+<th>Detect</th>
+<th>Existing</th>
+<th>Missing</th>
+<th>Fix</th>
+<th>Fixed?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SEC-F01</td>
+<td>Missing auth</td>
+<td>Low</td>
+<td>High</td>
+<td>401 tests</td>
+<td>phase1_auth</td>
+<td>—</td>
+<td>keep</td>
+<td>Tests pass</td>
+</tr>
+<tr>
+<td>SEC-F02</td>
+<td>Token theft</td>
+<td>Med</td>
+<td>High</td>
+<td>odd lifts</td>
+<td>expiry/roles</td>
+<td>TLS</td>
+<td>VLAN/TLS</td>
+<td>Proposed</td>
+</tr>
+<tr>
+<td>SEC-F03</td>
+<td>Commit .env.bak</td>
+<td>Med</td>
+<td>High</td>
+<td>git status</td>
+<td>gitignore partial</td>
+<td>ignore bak</td>
+<td><strong>Proposed SEC-01</strong></td>
+<td>No</td>
+</tr>
+<tr>
+<td>SEC-F04</td>
+<td>SQL tier edit</td>
+<td>Med</td>
+<td>High</td>
+<td>audit gap</td>
+<td>policy forbids</td>
+<td>technical control</td>
+<td>app-only transitions</td>
+<td>Process</td>
+</tr>
+<tr>
+<td>SEC-F05</td>
+<td>LIVE enable by mistake</td>
+<td>Low</td>
+<td>Crit</td>
+<td>marker file</td>
+<td>marker + env</td>
+<td>UI hard stop</td>
+<td>checklist</td>
+<td>Process</td>
+</tr>
+<tr>
+<td>SEC-F06</td>
+<td>Plane mix enroll</td>
+<td>Med</td>
+<td>High</td>
+<td>192.168.10 in PG</td>
+<td>docs warnings</td>
+<td>API reject</td>
+<td>reject non-lab CIDR</td>
+<td>Proposed</td>
+</tr>
+</tbody>
+</table>
+<h2 id="operational-failures">Operational failures</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Failure</th>
+<th>Detect</th>
+<th>Protection</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OPS-01</td>
+<td>Wrong dashboard mode</td>
+<td>devices “missing”</td>
+<td>mode toggle tests</td>
+<td>train operators</td>
+</tr>
+<tr>
+<td>OPS-02</td>
+<td>Stale UI</td>
+<td>old trust</td>
+<td>polling/heartbeat</td>
+<td>refresh; check evaluator</td>
+</tr>
+<tr>
+<td>OPS-03</td>
+<td>Capture OK evaluator degraded</td>
+<td>journals + COMPLETE still flow</td>
+<td>sticky latch</td>
+<td>proposed clear</td>
+</tr>
+<tr>
+<td>OPS-04</td>
+<td>Lift not applied</td>
+<td>still Q</td>
+<td>inbox/results files</td>
+<td>check evaluator running</td>
+</tr>
+<tr>
+<td>OPS-05</td>
+<td>State JSON ≠ SQLite</td>
+<td>mismatch fields</td>
+<td>views merge logic</td>
+<td>restart publish; compare RO SQL</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="recovery-playbooks-safe">Recovery playbooks (safe)</h2>
+<h3 id="evaluatorruntime-ipc-recovery-requires-approval-if-sudo">Evaluator/runtime IPC recovery (requires approval if sudo)</h3>
+<ol>
+<li>Confirm LIVE marker absent.  </li>
+<li>Stop runtime → stop evaluator → start evaluator → wait sockets → start runtime.  </li>
+<li>Verify COMPLETE windows resume; quarantine_mac empty.</li>
+</ol>
+<h3 id="quarantine-recovery">Quarantine recovery</h3>
+<ol>
+<li>Authenticate; use <code>data.token</code>.  </li>
+<li><code>POST /p1/devices/&lt;id&gt;/lift-quarantine</code>.  </li>
+<li>Expect CAUTIOUS — never SQL UPDATE.</li>
+</ol>
+<h3 id="lab-recovery">Lab recovery</h3>
+<ol>
+<li><code>docker compose ps</code> / logs.  </li>
+<li><code>docker compose restart firewall</code>.  </li>
+<li><code>docker compose down</code> <strong>without</strong> <code>-v</code> if needed.  </li>
+<li>Re-enroll only if DB intact but devices missing.</li>
+</ol>
+<hr />
+<h2 id="top-residual-risks">Top residual risks</h2>
+<ol>
+<li>Sticky degraded false alarms  </li>
+<li>Credential file mishandling (<code>.env.bak</code>)  </li>
+<li>Operator plane confusion  </li>
+<li>Filtered ports breaking soft/strong demos  </li>
+<li>No CI gate on Mac PRs  </li>
+</ol></body></html>

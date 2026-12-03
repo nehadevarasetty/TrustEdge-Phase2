@@ -13,6 +13,7 @@ tmp/
 # Docker lab local state
 lab/.env
 lab/.env.token
+*.env.bak
 
 lab/.admin.password
 lab/.operator.password

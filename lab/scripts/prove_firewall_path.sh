@@ -62,13 +62,17 @@ for entry in "${DEVICES[@]}"; do
 
   RX1=$(docker exec "$FW" cat "/sys/class/net/${LAN_IF}/statistics/rx_packets")
   pcap="/tmp/prove_${ip}.pcap"
+  # Primary capture phase: exactly one tcpdump writer for this pcap.
   docker exec -d "$FW" sh -c "timeout 6 tcpdump -ni ${LAN_IF} -c 20 host ${ip} and net 172.21.0.0/24 -w ${pcap} 2>/tmp/prove_${ip}.err || true"
   sleep 0.5
   http_code=$(docker exec "$name" curl -s -o /dev/null -w '%{http_code}' --max-time 4 "$url" || echo '000')
-  sleep 5
+  # Wait past tcpdump timeout 6 so the writer exits and -w flushes before any read.
+  sleep 7
   RX2=$(docker exec "$FW" cat "/sys/class/net/${LAN_IF}/statistics/rx_packets")
   delta=$((RX2-RX1))
-  caps=$(docker exec "$FW" sh -c "tcpdump -nn -r ${pcap} 2>/dev/null | wc -l; tcpdump -nn -r ${pcap} 2>/dev/null | head -5")
+  # Single PCAP read for primary phase: packet-line count + sample; stderr not discarded.
+  caps=$(docker exec "$FW" sh -c "tcpdump -nn -r ${pcap} 2>/tmp/prove_${ip}_read.err >/tmp/prove_${ip}_read.out; wc -l </tmp/prove_${ip}_read.out; head -5 /tmp/prove_${ip}_read.out; if [ -s /tmp/prove_${ip}_read.err ]; then echo \"tcpdump-read-stderr:\"; cat /tmp/prove_${ip}_read.err; fi")
+  captured=$(printf '%s\n' "$caps" | head -n1 | tr -d '[:space:]')
   log "HTTP $url -> HTTP $http_code"
   log "firewall ${LAN_IF} rx_packets delta=$delta"
   log "tcpdump lines (src device ↔ WAN):"
@@ -76,17 +80,21 @@ for entry in "${DEVICES[@]}"; do
 
   # Quarantined devices may get HTTP 000 — still require capture of SYN/DNS attempt OR accept blocked with no forward
   tier=$(echo "$tiers" | python3 -c "import sys,ast; d=ast.literal_eval(sys.stdin.readline()); print(d.get('$ip','?'))" 2>/dev/null || echo '?')
-  captured=$(docker exec "$FW" sh -c "tcpdump -nn -r ${pcap} 2>/dev/null | wc -l")
   if [[ "$gw" == "172.20.0.2" && "$captured" -gt 0 ]]; then
     log "PASS: packets from $ip observed on firewall $LAN_IF"
     PASS=$((PASS+1))
   elif [[ "$tier" == "QUARANTINE" && "$http_code" != "200" ]]; then
-    # Force a DNS or ICMP attempt that still hits LAN iface toward firewall
-    docker exec -d "$FW" sh -c "timeout 4 tcpdump -ni ${LAN_IF} -c 5 host ${ip} -w ${pcap} 2>/dev/null || true"
+    # Quarantine retry phase: separate pcap so it never shares a writer with the primary capture.
+    pcap_q="/tmp/prove_${ip}_q.pcap"
+    docker exec -d "$FW" sh -c "timeout 4 tcpdump -ni ${LAN_IF} -c 5 host ${ip} -w ${pcap_q} 2>/tmp/prove_${ip}_q.err || true"
     sleep 0.3
     docker exec "$name" sh -c "curl -s --max-time 2 $url >/dev/null || true; ping -c 1 -W 1 172.21.0.11 >/dev/null || true"
-    sleep 3
-    captured=$(docker exec "$FW" sh -c "tcpdump -nn -r ${pcap} 2>/dev/null | wc -l")
+    # Wait past quarantine tcpdump timeout 4 so the writer exits before read.
+    sleep 5
+    caps=$(docker exec "$FW" sh -c "tcpdump -nn -r ${pcap_q} 2>/tmp/prove_${ip}_q_read.err >/tmp/prove_${ip}_q_read.out; wc -l </tmp/prove_${ip}_q_read.out; head -5 /tmp/prove_${ip}_q_read.out; if [ -s /tmp/prove_${ip}_q_read.err ]; then echo \"tcpdump-read-stderr:\"; cat /tmp/prove_${ip}_q_read.err; fi")
+    captured=$(printf '%s\n' "$caps" | head -n1 | tr -d '[:space:]')
+    log "tcpdump lines (quarantine retry):"
+    log "$caps"
     if [[ "$captured" -gt 0 ]]; then
       log "PASS: quarantine device still hits firewall path (captured=$captured, http=$http_code)"
       PASS=$((PASS+1))

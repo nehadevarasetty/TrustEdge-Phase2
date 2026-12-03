@@ -6,10 +6,9 @@ value asserted below is read back from Gateway/Storage after process().
 import unittest
 
 from trustedge.detection import BASELINE_WINDOWS, ANOMALY_THRESHOLD
-from trustedge.features import Packet
 from trustedge.policy import NftPolicy, SimulationPolicy
 from trustedge.service import Gateway
-from trustedge.simulation import fixture
+from trustedge.simulation import fixture, soft_anomaly_burst
 from trustedge.storage import Storage
 from trustedge.trust import DOWNGRADE_WINDOWS, HARD_RULE_TRUST, UPGRADE_WINDOWS
 
@@ -18,14 +17,8 @@ DNS = '192.168.50.1'
 
 
 def burst_anomaly(ip, n=800):
-    """High-rate micro-burst: not a Phase 1 hard rule, but IF-anomalous after clean baseline.
-
-    Sized for reliable IsolationForest detection under sklearn 1.6.1 (Pi runtime):
-    earlier 200×40B / 1ms windows intermittently scored below ANOMALY_THRESHOLD.
-    """
-    return [Packet(ip, '192.0.2.10', 20, 'tcp', 443, False,
-                   timestamp=i * 0.0002, sport=30000 + (i % 100), tcp_flags='PA')
-            for i in range(n)]
+    """High-rate micro-burst: not a Phase 1 hard rule, but IF-anomalous after clean baseline."""
+    return soft_anomaly_burst(ip, n=n)
 
 
 class Phase1PipelineParityTests(unittest.TestCase):

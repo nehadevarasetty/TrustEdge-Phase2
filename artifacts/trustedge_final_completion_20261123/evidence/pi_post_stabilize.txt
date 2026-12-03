@@ -1,0 +1,18 @@
+UTC=2026-11-23T10:32:39Z
+evaluator_pid=1302
+{"status": "ok", "message": "TrustEdge API running (local-only; cloud telemetry disabled)", "data": {"ready": true, "api_available": true, "mode": "live", "window_seconds": null, "auth_enabled": true, "users_configured": true, "cloud_telemetry": "disabled", "firewall_ready": true, "capture_ok": true, "capture": {"running": true, "error": null, "dropped": 0, "buffered_packets": 90, "buffered_flows": 1, "enrolled_devices": 5, "enrollment_age_sec": 13.0, "last_packet_at": 1795429959.5255487, "last_packet_src": "172.20.0.14", "last_window_at": 1795429956.5275307, "last_window_ip": "172.20.0.10", "last_db_write_at": 1795429956.5275307, "last_flush_at": 1795429946.5925577, "flush_count": 1, "windows_scored": 5, "sparse_skipped": 0, "flush_errors": 0, "last_flush_error": null, "worker_alive": true, "sniffer_running": true, "window_seconds": 60}, "subsystems": {"api": "available", "firewall": "ready", "docker_capture": "ok"}}}
+LOAD_TEST_120_OF_120_OK (prior)
+devices 200 1.293610
+topology 200 2.022822
+events/anomalies?n=20&observation_context=physical_observation 000 4.002407
+
+=== residual_20261123T103340Z ===
+pg: idle-in-transaction intermittently reappears under devices/topology (device_view windows fan-out); 120/120 scoped poll earlier had 0 idle-in-tx.
+mailhog healthy mail_total=43
+laptop 192.168.10.79 REACHABLE mac 84:2a:fd:92:ae:91
+evaluator_status=degraded sticky ipc_failures=52 fatal_reason=None loss=True
+trust laptop=0.995 TRUSTED router=0.9984 TRUSTED
+sqlite windows=2435 trust_history=354 fresh COMPLETE at 1795429980
+in_container physical_anomaly_event_bundle=0.01s / 20 events
+api_available=True capture_ok=True
+pytest: 341 passed, 2 skipped, 0 failed

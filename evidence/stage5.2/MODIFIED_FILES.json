@@ -1,0 +1,18 @@
+{
+  "canonical_host_runtime": [
+    "src/runtime/phase1_export.py (added)",
+    "src/runtime/pi_service.py (modified)"
+  ],
+  "integration_repo": [
+    "host_capture/config.py",
+    "tests/test_stage52_host_runtime_wire.py (added)",
+    "deployment/raspberry-pi/PHASE1_EXPORT_WIRE.md",
+    "docs/TRUSTEDGE_STAGE_5_2_REPORT.md",
+    "evidence/stage5.2/*"
+  ],
+  "not_modified": [
+    "frozen Phase 1 algorithms",
+    "sibling host runtime copies",
+    "Phase 2 orchestrator scoring/nftables logic"
+  ]
+}

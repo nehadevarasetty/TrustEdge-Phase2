@@ -1,0 +1,55 @@
+=== validate_local 2026-11-23T10:27:12Z ===
+PASS: bash -n pi_preflight_and_monitor.sh
+PASS: mild_if_http_burst.ps1 no parallel/jobs
+PASS: strong_syn_probe.ps1 no parallel/jobs
+PASS: mild fixed target :8080
+PASS: strong fixed port 9
+PASS: strong refuse helper
+PASS: strong does not classify generic No-connection as Closed
+PASS: strong Dispose-TcpAttempt
+PASS: strong MaxAttempts caveat
+PASS: mild distinguishes response evidence
+PASS: mild overshoot documented
+PASS: monitor docker run does not use --privileged
+PASS: monitor has no nft mutation commands
+PASS: monitor does not create marker or add nft elements
+PASS: monitor never sets TRUSTEDGE_LIVE=1
+PASS: monitor has no operator lift
+PASS: image digests present
+compiled_ok 5 blocks
+PASS: embedded python blocks compile
+OK Closed: 'No connection could be made because the target machine activ'
+OK Closed: 'WSAECONNREFUSED'
+OK Closed: 'The connection was refused by the remote host'
+OK Unknown: 'No connection could be made'
+OK Unknown: 'A connection attempt failed because the connected party did '
+OK Unknown: 'Network is unreachable'
+OK Unknown: ''
+OK Open/timeout paths
+OK abort contract for non-Closed
+PASS: refused classification tests
+OK healthy running -> no fails
+OK fail-closed evaluator_status='degraded'
+OK fail-closed evaluator_status='starting'
+OK fail-closed evaluator_status='unavailable'
+OK fail-closed evaluator_status='failed'
+OK fail-closed evaluator_status='stopped'
+OK fail-closed evaluator_status=None
+OK fail-closed evaluator_status=''
+OK fatal_reason fail-closed
+OK loss_channel fail-closed
+OK ipc missing fail-closed
+OK enforcement_live fail-closed
+OK enforcement_mode=live fail-closed
+OK marker fail-closed
+OK degraded never healthy
+OK temp fixture load
+OK monitor source safety contracts
+PASS: monitor fixture tests
+SKIP: pwsh not installed on Mac — PowerShell parser checks not executed
+=== hashes ===
+73258ded960873f382d8f15ee29c5cae1bc38dcd6b01a8bc5dab3cda0836ea9c  /Users/nihaarikapv/cursor/trustedge-phase2-integration/lab/scripts/prepared_physical_attacks/mild_if_http_burst.ps1
+69986e32b5e8cbe4d7b77ee18159f178d5de472e0bb0ea144071813d6f85260e  /Users/nihaarikapv/cursor/trustedge-phase2-integration/lab/scripts/prepared_physical_attacks/strong_syn_probe.ps1
+56c675bbd2fb05bd5d90e53e64eadd3cb871a8019e13facd38998cc55dc0786b  /Users/nihaarikapv/cursor/trustedge-phase2-integration/lab/scripts/prepared_physical_attacks/pi_preflight_and_monitor.sh
+9b15ff39775edbbad9de264e7668aa6664a773cac908c645f804ea2ea9e2bd81  /Users/nihaarikapv/cursor/trustedge-phase2-integration/lab/scripts/prepared_physical_attacks/README.md
+VALIDATION_OK

@@ -1,0 +1,12 @@
+dc3a20af2418458455bd2096d8e9d2469dcfba869a20360b66d683108ca0070f  /opt/trustedge-phase1-dashboard/trustedge/static/phase1.html
+8b2ae51d9a4732186fe1d919ff4977e4d265e238c0a7b3100a0a3fca315e6145  /opt/trustedge-phase1-dashboard/trustedge/static/trust_timeline.js
+1f181e54c96b3cb75c85fcbf94084d08617b2e9e49629bbd1c6c9231a9280bdd  /opt/trustedge-phase1-dashboard/trustedge/phase1_compat.py
+ea8e034b6144f8c3c2f0fe00952827220b238dd2a7e6400686c006f4934511e1  /opt/trustedge-phase1-dashboard/trustedge/physical_phase1_views.py
+8e8755a5878aa0400a176b537f47aee053317e4aff9cb281361697f9773e8fb1  /opt/trustedge-phase1-dashboard/trustedge/notifications.py
+e22e9048563ee3132704c2bdc31ea8d72fff424acb2c49478e84ccc4dc963233  /opt/trustedge-phase1-dashboard/trustedge/physical_notify_watch.py
+96e7f6bb75708e25bb61ffc0c6cc26138e324911293cbb9f6d7bde157ff061fd  /opt/trustedge-phase1-dashboard/trustedge/storage.py
+3c71ad39df5b217c9df104780782eb1b5b3b48bc966fd1843605b51cb4b9ae08  /opt/trustedge-phase1-dashboard/trustedge/db/pg_storage.py
+ce678d4c2eb7705cf73ae40ac88758287f1b6857e19722611de3e1f1411b8e12  /opt/trustedge-p1-stage/lab/docker-compose.yml
+f887e071a520a279798ed6e40dec57601b2478dfcb13d2a37b2da8df9c53dad7  /opt/trustedge-p1-stage/lab/docker-compose.physical-phase1.yml
+a8ac263b39351f3a61e4b07843c602b7b6d9597dcdb3058ccd5b2c1e0cc93bab  /opt/trustedge-p1-stage/lab/docker-compose.mailhog.yml
+85f0c82512be1717a0fb9d06c088ddb9ec5898ac8ef3a75607a26681725b0209  /opt/trustedge-p1-stage/lab/firewall/entrypoint.sh

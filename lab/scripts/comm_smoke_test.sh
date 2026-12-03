@@ -76,8 +76,9 @@ expect_http 172.20.0.14 trustedge-lab-printer http://172.21.0.10/
 # DNS via firewall datapath (UDP/53 to lab DNS) — QUARANTINE and TRUSTED both allow DNS
 dns_probe() {
   local c="$1"
+  # Query CoreDNS local hosts name "webserver" (see containers/dns/Corefile) — no public forward.
   docker exec "$c" python3 -c \
-    'import socket;s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.settimeout(2);s.sendto(b"\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x03www\x06google\x03com\x00\x00\x01\x00\x01",("172.21.0.12",53));r=s.recv(512);print("dns_bytes",len(r)); assert len(r)>0'
+    'import socket;s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.settimeout(2);s.sendto(b"\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x09webserver\x00\x00\x01\x00\x01",("172.21.0.12",53));r=s.recv(512);print("dns_bytes",len(r)); assert len(r)>0'
 }
 for c in trustedge-lab-laptop trustedge-lab-iot-camera trustedge-lab-iot-thermostat \
          trustedge-lab-phone trustedge-lab-printer; do

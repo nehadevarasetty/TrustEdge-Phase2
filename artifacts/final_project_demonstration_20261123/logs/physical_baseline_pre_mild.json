@@ -1,0 +1,239 @@
+{
+  "captured_at_unix": 1795427357.1383245,
+  "captured_at_iso": "2026-11-23T09:49:17.138329Z",
+  "evaluator_status": "degraded",
+  "ipc_failures": {
+    "ipc_failures": 52
+  },
+  "fatal_reason": null,
+  "loss_channel_health": true,
+  "sequence_watermark_health": {
+    "expected_next_seq": 278674,
+    "last_seq": 278673,
+    "watermark_seq": 278656
+  },
+  "queue_drop_counters": {
+    "phase1_queue_full": 2155
+  },
+  "enforcement_available": false,
+  "enforcement_live": false,
+  "updated_at": 1795427356.7126935,
+  "devices": [
+    {
+      "mac": "84:2a:fd:92:ae:91",
+      "ip": "192.168.10.79",
+      "role": "windows-endpoint",
+      "trust": 0.7677,
+      "tier": "CAUTIOUS",
+      "normal_windows": 396,
+      "bad_windows": 119,
+      "normal_streak": 0,
+      "anomaly_streak": 1,
+      "last_window_reason": "scored",
+      "stale": false,
+      "degraded_device_flag": true,
+      "lifecycle": "TRUST_EVALUATED",
+      "last_history": {
+        "anomaly": 0.8497,
+        "reason": "scored",
+        "source": "scored_window",
+        "tier": "CAUTIOUS",
+        "trust": 0.7677,
+        "ts": 1795427340.0,
+        "value_kind": "trust"
+      }
+    },
+    {
+      "mac": "b0:95:75:88:dd:2d",
+      "ip": "192.168.10.120",
+      "role": "wifi-router",
+      "trust": 0.9999,
+      "tier": "TRUSTED",
+      "normal_windows": 884,
+      "bad_windows": 14,
+      "normal_streak": 25,
+      "anomaly_streak": 0,
+      "last_window_reason": "scored",
+      "stale": false,
+      "degraded_device_flag": true,
+      "lifecycle": "TRUST_EVALUATED",
+      "last_history": {
+        "anomaly": 0.0,
+        "reason": "scored",
+        "source": "scored_window",
+        "tier": "TRUSTED",
+        "trust": 0.9999,
+        "ts": 1795427340.0,
+        "value_kind": "trust"
+      }
+    },
+    {
+      "mac": "e8:03:12:06:19:dd",
+      "ip": "192.168.10.1",
+      "role": "iot-gateway",
+      "trust": null,
+      "tier": null,
+      "normal_windows": null,
+      "bad_windows": null,
+      "normal_streak": null,
+      "anomaly_streak": null,
+      "last_window_reason": "infrastructure_exempt",
+      "stale": false,
+      "degraded_device_flag": true,
+      "lifecycle": "INFRASTRUCTURE",
+      "last_history": null
+    }
+  ],
+  "latest_windows": [
+    {
+      "id": 4326,
+      "mac": "84:2a:fd:92:ae:91",
+      "start": 1795427280.0,
+      "end": 1795427340.0,
+      "state": "COMPLETE",
+      "reason": "scored",
+      "pkts": 16,
+      "score": 0.8497
+    },
+    {
+      "id": 4324,
+      "mac": "b0:95:75:88:dd:2d",
+      "start": 1795427280.0,
+      "end": 1795427340.0,
+      "state": "COMPLETE",
+      "reason": "scored",
+      "pkts": 54,
+      "score": 0.0
+    },
+    {
+      "id": 4322,
+      "mac": "84:2a:fd:92:ae:91",
+      "start": 1795427220.0,
+      "end": 1795427280.0,
+      "state": "COMPLETE",
+      "reason": "scored",
+      "pkts": 25,
+      "score": 0.2014
+    },
+    {
+      "id": 4320,
+      "mac": "b0:95:75:88:dd:2d",
+      "start": 1795427220.0,
+      "end": 1795427280.0,
+      "state": "COMPLETE",
+      "reason": "scored",
+      "pkts": 53,
+      "score": 0.0
+    },
+    {
+      "id": 4318,
+      "mac": "84:2a:fd:92:ae:91",
+      "start": 1795427160.0,
+      "end": 1795427220.0,
+      "state": "COMPLETE",
+      "reason": "scored",
+      "pkts": 30,
+      "score": 0.0644
+    },
+    {
+      "id": 4316,
+      "mac": "b0:95:75:88:dd:2d",
+      "start": 1795427160.0,
+      "end": 1795427220.0,
+      "state": "COMPLETE",
+      "reason": "scored",
+      "pkts": 54,
+      "score": 0.0
+    },
+    {
+      "id": 4314,
+      "mac": "84:2a:fd:92:ae:91",
+      "start": 1795427100.0,
+      "end": 1795427160.0,
+      "state": "COMPLETE",
+      "reason": "scored",
+      "pkts": 12,
+      "score": 0.9786
+    },
+    {
+      "id": 4312,
+      "mac": "b0:95:75:88:dd:2d",
+      "start": 1795427100.0,
+      "end": 1795427160.0,
+      "state": "COMPLETE",
+      "reason": "scored",
+      "pkts": 53,
+      "score": 0.0
+    }
+  ],
+  "latest_trust_history": [
+    {
+      "id": 265,
+      "mac": "84:2a:fd:92:ae:91",
+      "ts": 1795427340.0,
+      "trust": 0.7677,
+      "tier": "CAUTIOUS",
+      "score": 0.8497,
+      "reason": "scored"
+    },
+    {
+      "id": 264,
+      "mac": "b0:95:75:88:dd:2d",
+      "ts": 1795427340.0,
+      "trust": 0.9999,
+      "tier": "TRUSTED",
+      "score": 0.0,
+      "reason": "scored"
+    },
+    {
+      "id": 263,
+      "mac": "84:2a:fd:92:ae:91",
+      "ts": 1795427280.0,
+      "trust": 0.9221,
+      "tier": "CAUTIOUS",
+      "score": 0.2014,
+      "reason": "scored"
+    },
+    {
+      "id": 262,
+      "mac": "b0:95:75:88:dd:2d",
+      "ts": 1795427280.0,
+      "trust": 0.9999,
+      "tier": "TRUSTED",
+      "score": 0.0,
+      "reason": "scored"
+    },
+    {
+      "id": 261,
+      "mac": "84:2a:fd:92:ae:91",
+      "ts": 1795427220.0,
+      "trust": 0.8702,
+      "tier": "CAUTIOUS",
+      "score": 0.0644,
+      "reason": "scored"
+    },
+    {
+      "id": 260,
+      "mac": "b0:95:75:88:dd:2d",
+      "ts": 1795427220.0,
+      "trust": 0.9999,
+      "tier": "TRUSTED",
+      "score": 0.0,
+      "reason": "scored"
+    }
+  ],
+  "complete_window_counts": {
+    "84:2a:fd:92:ae:91": {
+      "n": 645,
+      "max_id": 4326
+    },
+    "b0:95:75:88:dd:2d": {
+      "n": 1156,
+      "max_id": 4324
+    },
+    "e8:03:12:06:19:dd": {
+      "n": 444,
+      "max_id": 2168
+    }
+  }
+}

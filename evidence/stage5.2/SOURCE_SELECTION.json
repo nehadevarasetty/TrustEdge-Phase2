@@ -1,0 +1,45 @@
+{
+  "canonical": "/Users/nihaarikapv/cursor/trustedge-phase2-nihaarika",
+  "rationale": [
+    "Only copy with tracked git branch trustedge/final-integration-2026 + remote",
+    "Newest capture/collector/backends (unique SHA vs siblings)",
+    "pi_service.py was identical across copies before Stage 5.2 wire",
+    "Working tree for src/runtime was clean before modification",
+    "Other copies not modified (no multi-copy sync)"
+  ],
+  "copies": [
+    {
+      "root": "/Users/nihaarikapv/cursor/trustedge-phase2-nihaarika",
+      "has_git": true,
+      "pi_service_exists": true,
+      "collector_exists": true,
+      "pi_service_sha256": "e3af508b3870efd2725fe49d8adc53ef2f4919a60e89aef9f8535a50b2fabf26",
+      "has_phase1_export_wire": true,
+      "has_TRUSTEDGE_PHASE1_EXPORT": true,
+      "collector_sha256": "4d02bdd194377512ebd258bf57c1b03469d220c6fd8a0969d3a9b85f5f78da04",
+      "collector_lines": 335
+    },
+    {
+      "root": "/Users/nihaarikapv/cursor/trustedge-pi-metadata-retention",
+      "has_git": false,
+      "pi_service_exists": true,
+      "collector_exists": true,
+      "pi_service_sha256": "b5900f265f1c222a4dafe17980f8093081185d91271c6b79654f9b7c15720707",
+      "has_phase1_export_wire": false,
+      "has_TRUSTEDGE_PHASE1_EXPORT": false,
+      "collector_sha256": "a0d2659b17c8c0c67c1c53eab44bd1d84692009277dc843719f82d0cd698757c",
+      "collector_lines": 302
+    },
+    {
+      "root": "/Users/nihaarikapv/trustedge-deploy",
+      "has_git": true,
+      "pi_service_exists": true,
+      "collector_exists": true,
+      "pi_service_sha256": "b5900f265f1c222a4dafe17980f8093081185d91271c6b79654f9b7c15720707",
+      "has_phase1_export_wire": false,
+      "has_TRUSTEDGE_PHASE1_EXPORT": false,
+      "collector_sha256": "a0d2659b17c8c0c67c1c53eab44bd1d84692009277dc843719f82d0cd698757c",
+      "collector_lines": 302
+    }
+  ]
+}

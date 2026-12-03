@@ -6,6 +6,7 @@ fixture windows through Gateway.window (same path as Scapy capture) — never
 a second detection engine and never external flooding.
 """
 import json
+import re
 import threading
 import time
 
@@ -21,16 +22,107 @@ _ATTACK_MAX_INJECTIONS = 4
 _ATTACK_INTERVAL_SEC = 12.0
 _AUDIT_SKIP = frozenset({'window', 'policy_applied'})
 
+# Physical anomaly events — background refresh + non-blocking cache so HTTP
+# workers never stall on the evaluator's SQLite writer.
+_PHYS_ANOM_CACHE = {'at': 0.0, 'n': 0, 'bundle': None, 'error': None}
+_PHYS_ANOM_LOCK = threading.Lock()
+_PHYS_ANOM_TTL_SEC = 5.0
+_PHYS_ANOM_REFRESHING = False
+_PHYS_ANOM_THREAD = None
+
+
+def _phys_anom_do_refresh(n=200):
+    global _PHYS_ANOM_REFRESHING
+    try:
+        from .physical_phase1_views import physical_anomaly_event_bundle
+        bundle = physical_anomaly_event_bundle(n=n) or {'events': [], 'meta': {}}
+        with _PHYS_ANOM_LOCK:
+            _PHYS_ANOM_CACHE['at'] = time.time()
+            _PHYS_ANOM_CACHE['n'] = n
+            _PHYS_ANOM_CACHE['bundle'] = bundle
+            _PHYS_ANOM_CACHE['error'] = None
+    except Exception as exc:  # noqa: BLE001 — cache soft-fail
+        with _PHYS_ANOM_LOCK:
+            _PHYS_ANOM_CACHE['error'] = f'{type(exc).__name__}:{exc}'
+    finally:
+        _PHYS_ANOM_REFRESHING = False
+
+
+def _phys_anom_schedule_refresh(n=200):
+    """Kick a daemon refresh if cache is missing/stale and none in flight."""
+    global _PHYS_ANOM_REFRESHING, _PHYS_ANOM_THREAD
+    now = time.time()
+    with _PHYS_ANOM_LOCK:
+        age = now - float(_PHYS_ANOM_CACHE.get('at') or 0)
+        need = (
+            _PHYS_ANOM_CACHE['bundle'] is None
+            or age >= _PHYS_ANOM_TTL_SEC
+            or int(_PHYS_ANOM_CACHE.get('n') or 0) < n
+        )
+        if not need or _PHYS_ANOM_REFRESHING:
+            return
+        _PHYS_ANOM_REFRESHING = True
+    t = threading.Thread(
+        target=_phys_anom_do_refresh, args=(max(n, 200),),
+        daemon=True, name='phys-anom-refresh')
+    _PHYS_ANOM_THREAD = t
+    t.start()
+
+
+def _physical_anomaly_bundle_cached(n):
+    """Non-blocking: return cache immediately; refresh in a daemon thread."""
+    n = max(1, min(int(n or 200), 1000))
+    _phys_anom_schedule_refresh(n)
+    with _PHYS_ANOM_LOCK:
+        bundle = _PHYS_ANOM_CACHE.get('bundle')
+        if bundle is not None:
+            return bundle
+        err = _PHYS_ANOM_CACHE.get('error')
+    # First request before refresh completes — empty, not a hang.
+    return {
+        'events': [],
+        'meta': {
+            'limit': n,
+            'returned': 0,
+            'warming_up': True,
+            'error': err,
+            'observation_context': OBSERVATION_PHYSICAL,
+            'source': 'physical_cache_warming',
+        },
+    }
+
 # Five-device lab topology used for the Mac/Pi demonstration checklist.
 LAB_DEMO_IPS = (
     '172.20.0.10', '172.20.0.11', '172.20.0.12', '172.20.0.13', '172.20.0.14',
 )
 
+# Dashboard observation contexts (same backend / DB — view filter only).
+OBSERVATION_DOCKER = 'docker_simulation'
+OBSERVATION_PHYSICAL = 'physical_observation'
+# Docker Compose lab LAN (simulated devices).
+_LAB_SIM_PREFIXES = ('172.20.',)
+# Physical IoT LAN on the Pi gateway (eth1), gateway 192.168.10.1.
+_PHYSICAL_IOT_PREFIXES = ('192.168.10.',)
 
-def ok(data=None, msg='ok', code=200):
+
+def observation_context_for_ip(ip):
+    """Classify an IP for dashboard mode filtering. Never invents devices."""
+    text = str(ip or '').strip()
+    if not text:
+        return None
+    if text in LAB_DEMO_IPS or any(text.startswith(p) for p in _LAB_SIM_PREFIXES):
+        return OBSERVATION_DOCKER
+    if any(text.startswith(p) for p in _PHYSICAL_IOT_PREFIXES):
+        return OBSERVATION_PHYSICAL
+    return None
+
+
+def ok(data=None, msg='ok', code=200, meta=None):
     body = {'status': 'ok', 'message': msg}
     if data is not None:
         body['data'] = data
+    if meta is not None:
+        body['meta'] = meta
     return code, body
 
 
@@ -66,14 +158,26 @@ def _stop_attack_runner(server, ip):
     return entry
 
 
+def _active_window_seconds(server):
+    """Use the live collector cadence; fall back to LocalServer.window_seconds or 60."""
+    collector = getattr(server, 'collector', None)
+    if collector is not None and getattr(collector, 'seconds', None):
+        return int(collector.seconds)
+    configured = getattr(server, 'window_seconds', None)
+    if configured not in (None, ''):
+        return int(configured)
+    return 60
+
+
 def _start_attack_runner(server, ip, attack_type, actor=None, role=None):
     """Inject the first window synchronously, then continue on a bounded daemon."""
     state = _attack_state(server)
     if ip in state:
         raise RuntimeError(f'attack simulation already running for {ip}; stop it first')
     gateway = server.gateway
+    window_seconds = _active_window_seconds(server)
     packets = attack_fixture(ip, attack_type)
-    gateway.window(ip, packets, 60)
+    gateway.window(ip, packets, window_seconds)
     stop = threading.Event()
 
     def _run():
@@ -83,7 +187,7 @@ def _start_attack_runner(server, ip, attack_type, actor=None, role=None):
                 if stop.wait(_ATTACK_INTERVAL_SEC):
                     break
                 try:
-                    gateway.window(ip, attack_fixture(ip, attack_type), 60)
+                    gateway.window(ip, attack_fixture(ip, attack_type), window_seconds)
                     injections += 1
                 except Exception as exc:
                     with gateway.lock:
@@ -133,28 +237,62 @@ def _device_is_stale(device, last_seen, window_seconds=None):
     return age > (cadence * 3.0)
 
 
-def device_view(device, server=None):
+def device_view(device, server=None, *, recent_windows=None):
+    """Dashboard device DTO.
+
+    ``recent_windows`` — optional preloaded newest-first rows for this IP.
+    When provided (batch snapshot / topology), skips per-device storage fan-out
+    that previously caused multi-second /p1/devices latency and pool pressure.
+    """
     signatures = device.get('signature_state') or {}
     destinations = device.get('destinations') or []
     attacking = False
     window_seconds = None
+    win_rows = list(recent_windows) if recent_windows is not None else []
+    cum_normal = 0
+    cum_bad = 0
     if server is not None:
         attacking = device['ip'] in _attack_state(server)
         window_seconds = getattr(server, 'window_seconds', None)
+        if recent_windows is None:
+            # Latest window only for packet/last-seen; counts from a modest sample.
+            win_rows = server.gateway.storage.windows(device['ip'], 1)
+            sample = server.gateway.storage.windows(device['ip'], 80)
+        else:
+            sample = win_rows
+        from .window_counts import count_from_rows
+        counts = count_from_rows(sample, physical=False)
+        cum_normal = int(counts.get('normal_windows') or 0)
+        cum_bad = int(counts.get('bad_windows') or 0)
+        # Keep a short newest-first slice for latest_* fields when batched.
+        if win_rows and recent_windows is not None:
+            win_rows = win_rows[:1]
     current_packets = 0
     last_seen = None
-    if server is not None:
-        latest = _latest_window(server.gateway, device['ip'])
-        if latest:
-            current_packets = int(latest.get('packets') or 0)
-            last_seen = latest.get('timestamp')
+    latest_classification = None
+    if win_rows:
+        latest = win_rows[0]
+        current_packets = int(latest.get('packets') or 0)
+        last_seen = latest.get('timestamp')
+        from .window_counts import classify_docker_window
+        latest_classification = classify_docker_window(latest)
     seen = last_seen or device.get('last_seen_at')
+    dtype = device.get('device_type', 'custom')
+    contamination = device.get('model_contamination')
+    if contamination is None:
+        contamination = CONTAMINATION.get(dtype)
+    anomaly_windows = sum(
+        1 for w in win_rows
+        if float(w.get('score') or 0) >= 0.5 or w.get('anomaly') is True
+    )
+    total_windows = int(device.get('detection_windows') or 0) or len(win_rows)
+    ctx = observation_context_for_ip(device.get('ip'))
     return {
         'ip': device['ip'],
         'name': device['name'],
         'rate': device.get('rate', 5),
         'dst': destinations[0] if destinations else '172.21.0.10',
-        'type': device.get('device_type', 'custom'),
+        'type': dtype,
         'trust_score': round(float(device.get('trust', 0)), 4),
         'tier': device.get('desired_tier'),
         'policy_tier': device.get('applied_tier') or device.get('desired_tier'),
@@ -171,6 +309,15 @@ def device_view(device, server=None):
         'current_packets': current_packets,
         'anomaly_streak': device.get('anomaly_streak', 0),
         'normal_streak': device.get('normal_streak', 0),
+        # Cumulative classified windows — independent of streak reset.
+        'normal_windows': cum_normal,
+        'bad_windows': cum_bad,
+        'normal_windows_total': cum_normal,
+        'bad_windows_total': cum_bad,
+        'latest_window_classification': latest_classification,
+        'anomaly_windows': anomaly_windows,
+        'total_windows': total_windows,
+        'contamination': contamination,
         'signatures': signatures.get('count', 0),
         'threshold': signatures.get('threshold', .7),
         'sig_complete': signatures.get('complete', False),
@@ -198,6 +345,9 @@ def device_view(device, server=None):
         'previous_ips': list(device.get('previous_ips') or []),
         'model_ready': bool((device.get('model_info') or {})),
         'feature_schema': device.get('feature_schema'),
+        # View-only label so the single dashboard can filter Docker vs physical.
+        'observation_context': ctx,
+        'simulated': ctx == OBSERVATION_DOCKER,
     }
 
 
@@ -214,9 +364,14 @@ def _parse_ts(value):
 
 
 def learning_status(gateway, server=None):
-    """Aggregate baseline-learning progress from persisted device + metadata state."""
-    devices = [d for d in gateway.storage.devices().values() if not d.get('deleting')]
-    views = [device_view(d, server) for d in devices]
+    """Aggregate baseline-learning progress from persisted device + metadata state.
+
+    Lab/Docker rows come from Gateway storage (Postgres). Physical Device
+    Observation rows are appended read-only from physical_devices_for_dashboard()
+    (host state JSON / registry) — never from Lab Postgres.
+    """
+    # One batched windows query for lab devices (avoids N+1 device_view fan-out).
+    views = _batched_docker_device_views(gateway, server)
     required = BASELINE_WINDOWS
     per_device = []
     for view in views:
@@ -235,17 +390,70 @@ def learning_status(gateway, server=None):
             'complete': complete,
             'learning_started_at': view.get('learning_started_at'),
             'learning_completed_at': view.get('learning_completed_at'),
+            'observation_context': view.get('observation_context'),
+            'simulated': view.get('simulated'),
         })
+    # Append physical overlays for Physical Device Observation baseline UI.
+    # Does not affect attacks_ready / lab completeness (those use Gateway devices).
+    lab_ips = {row['ip'] for row in per_device}
+    window_seconds = getattr(server, 'window_seconds', None) if server else None
+    try:
+        from .physical_phase1_views import physical_devices_for_dashboard
+        physical_views = physical_devices_for_dashboard(window_seconds=window_seconds)
+    except Exception:
+        try:
+            from .physical_bridge import physical_overlay_views
+            physical_views = physical_overlay_views(window_seconds=window_seconds)
+        except Exception:
+            physical_views = []
+    for view in physical_views:
+        ip = view.get('ip')
+        if not ip or ip in lab_ips:
+            continue
+        # Gateway / infrastructure is not an endpoint learner — exclude from
+        # baseline completion accounting so it never blocks attacks_ready or
+        # appears as an unfinished 14/50 endpoint.
+        if (view.get('infrastructure')
+                or view.get('lifecycle') == 'INFRASTRUCTURE'
+                or (view.get('role') or '').lower().replace(' ', '-') in (
+                    'raspberry-pi-gateway', 'iot-gateway', 'gateway')):
+            continue
+        phys_required = int(view.get('baseline_required') or required)
+        collected = min(int(view.get('baseline_windows') or 0), phys_required)
+        complete = bool(view.get('baseline_complete'))
+        if complete:
+            collected = phys_required
+        per_device.append({
+            'ip': ip,
+            'name': view.get('name') or ip,
+            'type': view.get('type') or 'custom',
+            'learning': bool(view.get('learning')),
+            'baseline_windows': collected,
+            'baseline_required': phys_required,
+            'baseline_remaining': 0 if complete else max(0, phys_required - collected),
+            'complete': complete,
+            'learning_started_at': view.get('learning_started_at'),
+            'learning_completed_at': view.get('learning_completed_at'),
+            'observation_context': view.get('observation_context') or OBSERVATION_PHYSICAL,
+            'simulated': False,
+        })
+        lab_ips.add(ip)
     completed = sum(1 for row in per_device if row['complete'])
     total = len(per_device)
-    lab_present = {row['ip'] for row in per_device}
+    # Lab metrics stay scoped to Gateway/Docker rows (exclude physical overlays).
+    lab_present = {
+        row['ip'] for row in per_device
+        if row.get('observation_context') != OBSERVATION_PHYSICAL
+    }
     lab_enrolled = all(ip in lab_present for ip in LAB_DEMO_IPS)
     lab_complete = lab_enrolled and all(
         next((r for r in per_device if r['ip'] == ip), {}).get('complete') for ip in LAB_DEMO_IPS)
+    enrolled = [
+        d for d in gateway.storage.devices().values() if not d.get('deleting')]
     all_enrolled_ready = (
-        total > 0
-        and all(not d.get('learning') for d in devices)
-        and all(gateway.storage.has_model(d['ip']) for d in devices)
+        len(enrolled) > 0
+        and all(not d.get('learning') for d in enrolled)
+        and all(gateway.storage.has_model(d['ip']) for d in enrolled)
     )
     # Lab demo (any of the five lab IPs enrolled): require all five present + complete.
     # Unit/simulation fixtures that use other IPs only require enrolled devices ready.
@@ -447,44 +655,256 @@ def traffic_rows(windows, proto_filter=None):
     return rows
 
 
-def topology(gateway, topology_cfg, server=None):
-    """Shape matches Phase 1 `/topology`: `{nodes, edges}` for the original SVG map."""
-    devices = [device_view(d, server) for d in gateway.storage.devices().values() if not d.get('deleting')]
-    cfg = topology_cfg or {}
-    gateway_ip = cfg.get('gateway') or '172.20.0.2'
-    dns_ip = cfg.get('dns') or '172.21.0.12'
-    nodes = [{
-        'ip': d['ip'], 'name': d['name'], 'tier': d['tier'],
-        'trust_score': d['trust_score'], 'learning': d['learning'], 'type': d['type'],
-    } for d in devices]
-    # Synthetic external sinks so the Phase 1 map has a WAN side without packet-graph state.
-    externals = [
-        {'ip': gateway_ip, 'name': 'gateway', 'tier': 'EXTERNAL', 'trust_score': None,
-         'learning': False, 'type': 'external'},
-        {'ip': dns_ip, 'name': 'dns', 'tier': 'EXTERNAL', 'trust_score': None,
-         'learning': False, 'type': 'dns'},
+def _batched_docker_device_views(gateway, server=None):
+    """Build Docker device DTOs with one shared windows query."""
+    raw = [d for d in gateway.storage.devices().values() if not d.get('deleting')]
+    by_ip = {}
+    if server is not None and raw:
+        try:
+            bulk = gateway.storage.windows(limit=min(500, max(80, len(raw) * 80)))
+        except Exception:
+            bulk = []
+        for w in bulk:
+            ip = w.get('ip')
+            if not ip:
+                continue
+            bucket = by_ip.setdefault(ip, [])
+            if len(bucket) < 80:
+                bucket.append(w)
+    return [
+        device_view(d, server, recent_windows=by_ip.get(d['ip'], []))
+        for d in raw
     ]
+
+
+def topology(gateway, topology_cfg, server=None, observation_context=None):
+    """Shape matches Phase 1 `/topology`: `{nodes, edges}` for the SVG map.
+
+    Layout contract (lab + Pi lab-on-pi):
+      LAN devices → Firewall hub → WAN services (webserver / sink / DNS).
+    Never publish the LAN firewall IP as a WAN/external node — that left the
+    map with orphan flows and a card stuck away from its path.
+
+    Physical overlays (192.168.10.0/24) are merged read-only so Physical Device
+    Observation mode can render the IoT LAN map without querying Docker PG.
+    Explicit physical observation_context skips Docker PG window batching.
+    """
+    import hashlib
+    import os
+    ctx = (observation_context or '').strip()
+    if ctx in ('physical', 'phys', 'host'):
+        ctx = OBSERVATION_PHYSICAL
+    elif ctx in ('docker', 'sim', 'simulation'):
+        ctx = OBSERVATION_DOCKER
+    physical_only = ctx == OBSERVATION_PHYSICAL
+    if physical_only:
+        devices = []
+        stored_ips = set()
+    else:
+        devices = _batched_docker_device_views(gateway, server)
+        stored_ips = {d.get('ip') for d in devices}
+    # Merge physical Phase 1 overlays (same source as /devices snapshot).
+    window_seconds = getattr(server, 'window_seconds', None) if server else None
+    if ctx != OBSERVATION_DOCKER:
+        try:
+            from .physical_phase1_views import physical_devices_for_dashboard
+            overlays = physical_devices_for_dashboard(window_seconds=window_seconds)
+        except Exception:
+            try:
+                from .physical_bridge import physical_overlay_views
+                overlays = physical_overlay_views(window_seconds=window_seconds)
+            except Exception:
+                overlays = []
+        for ov in overlays or []:
+            ip = ov.get('ip')
+            if not ip or ip in stored_ips:
+                continue
+            devices.append(ov)
+            stored_ips.add(ip)
+
+    cfg = topology_cfg or {}
+    dns_ip = cfg.get('dns') or os.environ.get('TRUSTEDGE_DNS_IP') or '172.21.0.12'
+    web_ip = cfg.get('webserver') or os.environ.get('TRUSTEDGE_WEBSERVER_IP') or '172.21.0.10'
+    sink_ip = cfg.get('sink') or os.environ.get('TRUSTEDGE_SINK_IP') or '172.21.0.11'
+    lan_gateway = cfg.get('gateway') or os.environ.get('TRUSTEDGE_LAN_IP') or '172.20.0.2'
+    lab_map = os.environ.get('TRUSTEDGE_LAB_BIND', '') == '1' or bool(
+        cfg.get('webserver') or cfg.get('sink') or cfg.get('lab'))
+    phys_uplink = cfg.get('uplink') or 'internet'
+
+    def _node_from_device(d):
+        ctx = d.get('observation_context') or observation_context_for_ip(d.get('ip'))
+        return {
+            'ip': d['ip'], 'name': d.get('name'), 'tier': d.get('tier'),
+            'trust_score': d.get('trust_score'), 'learning': bool(d.get('learning')),
+            'type': d.get('type'),
+            'mac': d.get('mac'),
+            'anomaly_streak': d.get('anomaly_streak', 0),
+            'normal_streak': d.get('normal_streak', 0),
+            'side': 'lan',
+            'observation_context': ctx,
+            'infrastructure': bool(d.get('infrastructure')),
+        }
+
+    nodes = [_node_from_device(d) for d in devices]
     seen = {n['ip'] for n in nodes}
-    for ext in externals:
-        if ext['ip'] not in seen:
-            nodes.append(ext)
-            seen.add(ext['ip'])
+    # Explicit WAN services for the lab map (fixed Compose IPs).
+    if lab_map:
+        for ip, name, typ in (
+            (web_ip, 'Webserver', 'external'),
+            (sink_ip, 'WAN sink', 'external'),
+            (dns_ip, 'DNS', 'dns'),
+        ):
+            if ip and ip not in seen and ip != lan_gateway:
+                nodes.append({
+                    'ip': ip, 'name': name, 'tier': 'EXTERNAL', 'trust_score': None,
+                    'learning': False, 'type': typ, 'side': 'wan',
+                    'observation_context': OBSERVATION_DOCKER,
+                })
+                seen.add(ip)
+        # Physical IoT LAN also needs an uplink when overlays are present.
+        has_physical = any(
+            (n.get('observation_context') == OBSERVATION_PHYSICAL) for n in nodes)
+        if has_physical and phys_uplink not in seen:
+            nodes.append({
+                'ip': phys_uplink, 'name': 'Internet', 'tier': 'EXTERNAL',
+                'trust_score': None, 'learning': False, 'type': 'external',
+                'side': 'wan', 'observation_context': OBSERVATION_PHYSICAL,
+            })
+            seen.add(phys_uplink)
+    else:
+        # Physical / Pi native: one uplink placeholder (not the LAN gateway).
+        if phys_uplink not in seen and phys_uplink != lan_gateway:
+            nodes.append({
+                'ip': phys_uplink, 'name': 'Internet', 'tier': 'EXTERNAL',
+                'trust_score': None, 'learning': False, 'type': 'external',
+                'side': 'wan', 'observation_context': OBSERVATION_PHYSICAL,
+            })
+            seen.add(phys_uplink)
+    # Extra destinations observed in storage (still never the LAN gateway as WAN).
     for d in devices:
+        ctx = d.get('observation_context') or observation_context_for_ip(d.get('ip'))
+        if ctx == OBSERVATION_PHYSICAL:
+            continue  # physical destinations are not lab WAN services
         for dst in (gateway.storage.devices().get(d['ip'], {}) or {}).get('destinations') or []:
-            if dst not in seen:
-                nodes.append({'ip': dst, 'name': dst, 'tier': 'EXTERNAL', 'trust_score': None,
-                              'learning': False, 'type': 'external'})
+            if dst and dst not in seen and dst != lan_gateway:
+                nodes.append({
+                    'ip': dst, 'name': dst, 'tier': 'EXTERNAL', 'trust_score': None,
+                    'learning': False, 'type': 'external', 'side': 'wan',
+                    'observation_context': OBSERVATION_DOCKER,
+                })
                 seen.add(dst)
     edges = []
+    default_wan = [ip for ip in (web_ip, sink_ip, dns_ip) if ip and ip != lan_gateway] if lab_map else [dns_ip]
     for d in devices:
+        ctx = d.get('observation_context') or observation_context_for_ip(d.get('ip'))
+        if ctx == OBSERVATION_PHYSICAL:
+            # Physical LAN → Internet uplink (observation map only).
+            if not d.get('infrastructure'):
+                edges.append({
+                    'source': d['ip'], 'target': phys_uplink,
+                    'packets': 0, 'bytes': 0, 'last_seen': d.get('last_seen'),
+                    'observation_context': OBSERVATION_PHYSICAL,
+                })
+            continue
         dests = (gateway.storage.devices().get(d['ip'], {}) or {}).get('destinations') or []
-        for dst in dests or [dns_ip]:
-            edges.append({'source': d['ip'], 'target': dst, 'packets': 0, 'bytes': 0, 'last_seen': None})
-    return {'nodes': nodes, 'edges': edges}
+        for dst in dests or default_wan:
+            if dst == lan_gateway:
+                continue
+            edges.append({
+                'source': d['ip'], 'target': dst, 'packets': 0, 'bytes': 0,
+                'last_seen': None, 'observation_context': OBSERVATION_DOCKER,
+            })
+    lan_subnet = cfg.get('subnet') or (
+        '172.20.0.0/24' if lab_map else '192.168.10.0/24')
+    wan_subnet = '172.21.0.0/24' if lab_map else 'uplink'
+    # Topology-specific revision (nodes+edges+subnets) — not device-inventory alone.
+    rev_payload = json.dumps({
+        'nodes': sorted(
+            (n.get('ip'), n.get('side'), n.get('observation_context'))
+            for n in nodes),
+        'edges': sorted(
+            (e.get('source'), e.get('target'), e.get('observation_context'))
+            for e in edges),
+        'lan_subnet': lan_subnet,
+        'wan_subnet': wan_subnet,
+        'firewall_ip': lan_gateway,
+    }, sort_keys=True, separators=(',', ':'))
+    topology_revision = hashlib.sha256(rev_payload.encode('utf-8')).hexdigest()[:16]
+    return {
+        'nodes': nodes,
+        'edges': edges,
+        'lan_subnet': lan_subnet,
+        'wan_subnet': wan_subnet,
+        'firewall_ip': lan_gateway,
+        'physical_lan_subnet': '192.168.10.0/24',
+        'topology_revision': topology_revision,
+    }
 
 
-def device_snapshot(gateway, server=None):
-    return [device_view(d, server) for d in gateway.storage.devices().values() if not d.get('deleting')]
+def device_snapshot(gateway, server=None, observation_context=None):
+    """Stable IP order so dashboard cards never reshuffle on poll/attack.
+
+    Appends read-only host-runtime physical overlays (192.168.10.0/24) when the
+    snapshot/devices bind-mounts are present. Overlays are never written to
+    Gateway storage / PostgreSQL / nft reconcile.
+
+    When ``observation_context`` is physical_observation (or aliases), skip the
+    Docker PostgreSQL window batch and return physical overlays only.
+    Unscoped / Docker calls keep the previous combined behavior.
+    """
+    ctx = (observation_context or '').strip()
+    if ctx in ('physical', 'phys', 'host'):
+        ctx = OBSERVATION_PHYSICAL
+    elif ctx in ('docker', 'sim', 'simulation'):
+        ctx = OBSERVATION_DOCKER
+
+    window_seconds = getattr(server, 'window_seconds', None) if server else None
+    physical_only = ctx == OBSERVATION_PHYSICAL
+
+    if physical_only:
+        views = []
+        stored_ips = set()
+    else:
+        views = _batched_docker_device_views(gateway, server)
+        stored_ips = {v.get('ip') for v in views}
+        if ctx == OBSERVATION_DOCKER:
+            lab_rank = {ip: i for i, ip in enumerate(LAB_DEMO_IPS)}
+
+            def _key_docker(view):
+                ip = view.get('ip') or ''
+                if ip in lab_rank:
+                    return (0, lab_rank[ip], ip)
+                return (1, ip)
+
+            return sorted(views, key=_key_docker)
+
+    try:
+        from .physical_phase1_views import physical_devices_for_dashboard
+        overlays = physical_devices_for_dashboard(window_seconds=window_seconds)
+    except Exception:
+        try:
+            from .physical_bridge import physical_overlay_views
+            overlays = physical_overlay_views(window_seconds=window_seconds)
+        except Exception:
+            overlays = []
+    for ov in overlays:
+        ip = ov.get('ip')
+        if not ip or ip in stored_ips:
+            continue
+        # Physical enforcement must never appear available via dashboard overlay.
+        ov['enforcement_available'] = False
+        views.append(ov)
+        stored_ips.add(ip)
+    lab_rank = {ip: i for i, ip in enumerate(LAB_DEMO_IPS)}
+
+    def _key(view):
+        ip = view.get('ip') or ''
+        if ip in lab_rank:
+            return (0, lab_rank[ip], ip)
+        return (1, 0, ip)
+
+    views.sort(key=_key)
+    return views
 
 
 def _audit_action_label(action):
@@ -504,6 +924,251 @@ def _audit_action_label(action):
         'detection_failed': 'DETECTION_FAILED',
         'window': 'WINDOW',
     }.get(action or '', (action or 'EVENT').upper())
+
+
+_AUDIT_CORE_KEYS = frozenset({
+    'action', 'ip', 'timestamp', 'id', 'actor', 'role', 'username', 'previous',
+    'tier', 'trust', 'trust_score', 'reason', 'error', 'score', 'src', 'dst',
+    'source_ip', 'dest_ip', 'destination_ip', 'detail',
+})
+_NOT_RECORDED = 'Not recorded'
+_REDACTED = '[REDACTED]'
+
+# Normalized key tokens (lowercase, separators removed) treated as secrets.
+_AUDIT_SECRET_KEY_NORMS = frozenset({
+    'password', 'passwd', 'pass', 'secret', 'token', 'jwt', 'accesstoken',
+    'refreshtoken', 'idtoken', 'authorization', 'cookie', 'setcookie',
+    'apikey', 'xapikey', 'clientsecret', 'credentials', 'credential',
+    'privatekey', 'privkey', 'databaseurl', 'connectionstring', 'dsn',
+    'connstr', 'dburl', 'session', 'sessionid', 'authheader',
+})
+_AUDIT_SECRET_KEY_SUBSTRINGS = (
+    'password', 'passwd', 'secret', 'token', 'jwt', 'authorization',
+    'cookie', 'apikey', 'credential', 'privatekey', 'privkey',
+    'connectionstring', 'databaseurl', 'clientsecret',
+)
+
+_PEM_PRIVATE_RE = re.compile(
+    r'-----BEGIN(?: [A-Z0-9]+)? PRIVATE KEY-----.*?-----END(?: [A-Z0-9]+)? PRIVATE KEY-----',
+    re.IGNORECASE | re.DOTALL,
+)
+_BEARER_RE = re.compile(r'(?i)\bBearer\s+[A-Za-z0-9\-._~+/]+=*')
+_URI_CREDS_RE = re.compile(
+    r'(?i)\b([a-z][a-z0-9+.-]*://)([^/\s:@]+):([^/\s@]+)@'
+)
+_CONN_PASSWORD_RE = re.compile(
+    r'(?i)(\b(?:password|pwd|pass|secret|token|api[_-]?key)\s*[=:]\s*)([^\s;,&]+)'
+)
+_JWT_RE = re.compile(r'\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b')
+
+
+def _audit_present(value):
+    if value is None:
+        return False
+    if isinstance(value, str) and not value.strip():
+        return False
+    return True
+
+
+def _audit_field(value):
+    return value if _audit_present(value) else _NOT_RECORDED
+
+
+def _normalize_audit_key(key):
+    if not isinstance(key, str):
+        return ''
+    return re.sub(r'[^a-z0-9]', '', key.lower())
+
+
+def _is_secret_audit_key(key):
+    norm = _normalize_audit_key(key)
+    if not norm:
+        return False
+    if norm in _AUDIT_SECRET_KEY_NORMS:
+        return True
+    return any(token in norm for token in _AUDIT_SECRET_KEY_SUBSTRINGS)
+
+
+def _redact_sensitive_string(value):
+    """Redact credential material embedded in otherwise ordinary strings."""
+    if not isinstance(value, str) or not value:
+        return value
+    try:
+        out = value
+        if _PEM_PRIVATE_RE.search(out):
+            out = _PEM_PRIVATE_RE.sub(_REDACTED, out)
+        out = _URI_CREDS_RE.sub(r'\1' + _REDACTED + '@', out)
+        out = _CONN_PASSWORD_RE.sub(r'\1' + _REDACTED, out)
+        out = _BEARER_RE.sub('Bearer ' + _REDACTED, out)
+        out = _JWT_RE.sub(_REDACTED, out)
+        return out
+    except Exception:
+        # Fail closed: never return the original if redaction itself errors.
+        return _REDACTED
+
+
+def redact_audit_value(value, *, drop_core=False):
+    """Recursively copy a value with secrets removed or scrubbed.
+
+    Does not mutate the input. Secret keys are omitted from objects; sensitive
+    substrings inside strings are replaced with ``[REDACTED]``.
+    """
+    try:
+        if isinstance(value, dict):
+            out = {}
+            for key, child in value.items():
+                if _is_secret_audit_key(key):
+                    continue
+                if drop_core and isinstance(key, str) and key in _AUDIT_CORE_KEYS:
+                    continue
+                out[key] = redact_audit_value(child, drop_core=False)
+            return out
+        if isinstance(value, list):
+            return [redact_audit_value(item, drop_core=False) for item in value]
+        if isinstance(value, tuple):
+            return [redact_audit_value(item, drop_core=False) for item in value]
+        if isinstance(value, str):
+            return _redact_sensitive_string(value)
+        return value
+    except Exception:
+        return _REDACTED
+
+
+def _redact_audit_dict(detail, *, drop_core=False):
+    """Backward-compatible name for recursive object redaction."""
+    if not isinstance(detail, dict):
+        return {}
+    return redact_audit_value(detail, drop_core=drop_core)
+
+
+def _redact_audit_metadata(detail):
+    return _redact_audit_dict(detail, drop_core=True)
+
+
+def _match_enforcement(enforcement_rows, ip, ts):
+    """Best-effort match of an enforcement row to an audit event (same IP, nearest ts)."""
+    if not ip or not enforcement_rows:
+        return None
+    target_ms = None
+    if ts:
+        try:
+            from datetime import datetime
+            if hasattr(ts, 'timestamp'):
+                target_ms = ts.timestamp() * 1000
+            else:
+                s = str(ts).replace(' ', 'T')
+                if not s.endswith('Z') and '+' not in s:
+                    s += 'Z'
+                target_ms = datetime.fromisoformat(s.replace('Z', '+00:00')).timestamp() * 1000
+        except (TypeError, ValueError, OSError):
+            target_ms = None
+    best = None
+    best_delta = None
+    for row in enforcement_rows:
+        if row.get('ip') != ip:
+            continue
+        if target_ms is None:
+            return row
+        row_ts = row.get('timestamp')
+        try:
+            if hasattr(row_ts, 'timestamp'):
+                row_ms = row_ts.timestamp() * 1000
+            else:
+                s = str(row_ts).replace(' ', 'T')
+                if not s.endswith('Z') and '+' not in s:
+                    s += 'Z'
+                from datetime import datetime
+                row_ms = datetime.fromisoformat(s.replace('Z', '+00:00')).timestamp() * 1000
+            delta = abs(row_ms - target_ms)
+        except (TypeError, ValueError, OSError):
+            continue
+        if best_delta is None or delta < best_delta:
+            best, best_delta = row, delta
+    # Only accept matches within 2 minutes.
+    if best is not None and best_delta is not None and best_delta <= 120_000:
+        return best
+    return None
+
+
+def build_audit_log_rows(events, *, device_names=None, enforcement_rows=None):
+    """Structured audit rows for the expandable dashboard view.
+
+    Preserves existing summary keys (action/target/detail/ip_addr) for CSV/compat
+    and adds explicit fields. Missing values are ``Not recorded`` — never invented.
+    """
+    device_names = device_names or {}
+    enforcement_rows = enforcement_rows or []
+    rows = []
+    for event in events:
+        action = event.get('action')
+        if action in _AUDIT_SKIP:
+            continue
+        ip = event.get('ip') or ''
+        raw_detail = {k: v for k, v in event.items()
+                      if k not in ('action', 'ip', 'timestamp', 'id', 'actor', 'role')}
+        detail = _redact_audit_dict(raw_detail, drop_core=False)
+        meta = _redact_audit_metadata(raw_detail)
+        enf = None
+        if action in ('tier_changed', 'enforcement_failed', 'quarantine_release_requested',
+                      'policy_applied'):
+            enf = _match_enforcement(enforcement_rows, ip, event.get('timestamp'))
+        prev_score = detail.get('previous_trust')
+        if prev_score is None:
+            prev_score = detail.get('old_trust')
+        new_score = event.get('trust')
+        if new_score is None:
+            new_score = event.get('trust_score')
+        src = (event.get('src') or event.get('source_ip') or detail.get('src')
+               or detail.get('source_ip'))
+        dst = (event.get('dst') or event.get('dest_ip') or event.get('destination_ip')
+               or detail.get('dst') or detail.get('dest_ip') or detail.get('destination_ip'))
+        requested = None
+        applied = None
+        verification = None
+        if enf:
+            requested = enf.get('desired_tier') or enf.get('action')
+            applied = enf.get('applied_tier') or enf.get('action')
+            verification = enf.get('result')
+        if verification is None:
+            verification = detail.get('verify') or detail.get('verification') or detail.get('result')
+        if action and ('fail' in action or 'error' in action):
+            outcome = 'error'
+        elif verification and str(verification).lower() in ('error', 'failed', 'fail'):
+            outcome = 'error'
+        else:
+            outcome = 'ok'
+        reason = event.get('reason') or event.get('error') or detail.get('reason') or detail.get('error')
+        rows.append({
+            'id': event.get('id'),
+            'ts': event.get('timestamp'),
+            'timestamp': event.get('timestamp'),
+            'event_type': action or _NOT_RECORDED,
+            'username': event.get('actor') or event.get('username') or 'system',
+            'role': event.get('role') or 'system',
+            'action': _audit_action_label(action),
+            'raw_action': action,
+            'target': ip,
+            'detail': json.dumps(detail, default=str),
+            'ip_addr': ip,
+            'device_ip': _audit_field(ip),
+            'device_name': _audit_field(device_names.get(ip)),
+            'source_ip': _audit_field(src),
+            'destination_ip': _audit_field(dst),
+            'previous': event.get('previous'),
+            'new_state': event.get('tier'),
+            'previous_trust_state': _audit_field(event.get('previous')),
+            'new_trust_state': _audit_field(event.get('tier')),
+            'previous_trust_score': _audit_field(prev_score),
+            'new_trust_score': _audit_field(new_score),
+            'requested_enforcement': _audit_field(requested),
+            'applied_enforcement': _audit_field(applied),
+            'verification_result': _audit_field(verification),
+            'reason': _audit_field(reason),
+            'outcome': outcome,
+            'result': outcome,
+            'metadata': meta,
+        })
+    return rows
 
 
 def network_load(gateway, limit=120):
@@ -548,7 +1213,9 @@ def handle(server, method, path, query, body, bearer):
     g = server.gateway
     parts = [p for p in path.strip('/').split('/') if p]
     secret = phase1_auth.jwt_secret(server.token)
-    phase1_auth.ensure_seed_users(g.storage)
+    # Public liveness must not depend on seeding / extra pool checkouts.
+    if not (method == 'GET' and parts == ['status']):
+        phase1_auth.ensure_seed_users(g.storage)
 
     allowed, status, message, principal = phase1_auth.authorize(method, parts, bearer, secret)
     if not allowed:
@@ -635,16 +1302,46 @@ def handle(server, method, path, query, body, bearer):
         }, msg='Session valid')
 
     if method == 'GET' and parts == ['status']:
-        # Public readiness only — no DB paths, hosts, counts, or diagnostics.
-        # Authenticated callers use GET /diagnostics or GET /admin/overview.
+        # Public readiness — keep payload free of DB paths / diagnostics dumps.
+        # Subsystems are reported independently so a sticky capture/pool soft-error
+        # does not get mislabelled as "API unavailable" in the dashboard.
         status = g.status()
+        collector = getattr(server, 'collector', None)
+        capture = None
+        capture_ok = True
+        if collector is not None:
+            capture = collector.health() if hasattr(collector, 'health') else {
+                'running': bool(getattr(collector, 'running', False)),
+                'error': getattr(collector, 'error', None),
+                'dropped': getattr(collector, 'dropped', 0),
+            }
+            capture_ok = bool(capture.get('running')) and not capture.get('error')
+            # Gateway "ready" remains policy/nft reconcile state; capture is separate.
+            # Do not force ready=False on transient capture soft-errors — that made the
+            # UI show API DEGRADED while HTTP itself was healthy.
+        users_configured = False
+        try:
+            users_configured = g.storage.user_count() > 0
+        except Exception:
+            # Pool exhaustion / DB blip must not fail the public liveness probe.
+            users_configured = False
+        firewall_ready = bool(status.get('ready'))
         return ok({
-            'ready': bool(status.get('ready')),
+            'ready': firewall_ready and capture_ok,
+            'api_available': True,
             'mode': server.mode,
+            'window_seconds': getattr(server, 'window_seconds', None),
             'auth_enabled': True,
-            'users_configured': g.storage.user_count() > 0,
+            'users_configured': users_configured,
             'cloud_telemetry': 'disabled',
-            'firewall_ready': bool(status.get('ready')),
+            'firewall_ready': firewall_ready,
+            'capture_ok': capture_ok,
+            'capture': capture,
+            'subsystems': {
+                'api': 'available',
+                'firewall': 'ready' if firewall_ready else 'not_ready',
+                'docker_capture': 'ok' if capture_ok else 'degraded',
+            },
         }, msg='TrustEdge API running (local-only; cloud telemetry disabled)')
 
     # Remaining routes require a principal (authorize already enforced JWT except public).
@@ -670,8 +1367,243 @@ def handle(server, method, path, query, body, bearer):
         if method == 'GET' and parts == ['learning-status']:
             return ok(learning_status(g, server))
 
+        # Soft-Anomaly Demonstration — isolated :memory: SimulationPolicy gateway.
+        # Never uses server.gateway storage, physical SQLite, eth1, or enforcement.
+        if parts[:2] == ['demo', 'soft-anomaly']:
+            from .soft_anomaly_demo import get_controller
+
+            def _soft_demo_context():
+                """Require explicit docker_simulation for mutating Soft Demo APIs."""
+                raw = ''
+                if isinstance(body, dict):
+                    raw = (body.get('observation_context') or body.get('mode') or '')
+                if not raw:
+                    raw = (query.get('observation_context') or query.get('mode') or [''])[0]
+                ctx = (raw or '').strip()
+                if ctx in ('docker', 'sim', 'simulation'):
+                    ctx = OBSERVATION_DOCKER
+                elif ctx in ('physical', 'phys', 'host'):
+                    ctx = OBSERVATION_PHYSICAL
+                return ctx
+
+            ctrl = get_controller(server)
+            if method == 'GET' and parts == ['demo', 'soft-anomaly']:
+                # Status is labelled simulated; no physical data is returned.
+                return ok(ctrl.status())
+            if method == 'POST' and parts == ['demo', 'soft-anomaly']:
+                ctx = _soft_demo_context()
+                if not ctx:
+                    return err(
+                        'observation_context=docker_simulation is required to start '
+                        'the soft-anomaly demonstration',
+                        400)
+                if ctx == OBSERVATION_PHYSICAL:
+                    return err(
+                        'soft-anomaly demonstration is forbidden under '
+                        'physical_observation — use docker_simulation only',
+                        403)
+                if ctx != OBSERVATION_DOCKER:
+                    return err(
+                        f'invalid observation_context {ctx!r}; '
+                        f'require {OBSERVATION_DOCKER!r}',
+                        400)
+                try:
+                    pace = body.get('pace_sec') if isinstance(body, dict) else None
+                    kwargs = {}
+                    if pace is not None:
+                        kwargs['pace_sec'] = float(pace)
+                    st = ctrl.start(
+                        actor=(principal or {}).get('username'),
+                        **kwargs,
+                    )
+                except RuntimeError as exc:
+                    return err(str(exc), 409)
+                except (TypeError, ValueError) as exc:
+                    return err(str(exc), 400)
+                return ok(st, msg='soft-anomaly demonstration started (simulation only)')
+            if method == 'POST' and parts == ['demo', 'soft-anomaly', 'reset']:
+                ctx = _soft_demo_context()
+                if not ctx:
+                    return err(
+                        'observation_context=docker_simulation is required to reset '
+                        'the soft-anomaly demonstration',
+                        400)
+                if ctx == OBSERVATION_PHYSICAL:
+                    return err(
+                        'soft-anomaly demonstration reset is forbidden under '
+                        'physical_observation — use docker_simulation only',
+                        403)
+                if ctx != OBSERVATION_DOCKER:
+                    return err(
+                        f'invalid observation_context {ctx!r}; '
+                        f'require {OBSERVATION_DOCKER!r}',
+                        400)
+                try:
+                    st = ctrl.reset()
+                except RuntimeError as exc:
+                    return err(str(exc), 409)
+                return ok(st, msg='soft-anomaly demonstration reset')
+            return err('unknown soft-anomaly demo endpoint', 404)
+
+        # Full tier-transition demonstration — isolated :memory: SimulationPolicy.
+        # Soft + hard + lift + recovery. Never touches physical SQLite / nft / LIVE.
+        if parts[:2] == ['demo', 'tier-transition']:
+            from .tier_transition_demo import get_controller as _tier_ctrl
+
+            def _tier_demo_context():
+                raw = ''
+                if isinstance(body, dict):
+                    raw = (body.get('observation_context') or body.get('mode') or '')
+                if not raw:
+                    raw = (query.get('observation_context') or query.get('mode') or [''])[0]
+                ctx = (raw or '').strip()
+                if ctx in ('docker', 'sim', 'simulation'):
+                    ctx = OBSERVATION_DOCKER
+                elif ctx in ('physical', 'phys', 'host'):
+                    ctx = OBSERVATION_PHYSICAL
+                return ctx
+
+            ctrl = _tier_ctrl(server)
+            if method == 'GET' and parts == ['demo', 'tier-transition']:
+                return ok(ctrl.status())
+            if method == 'POST' and parts == ['demo', 'tier-transition']:
+                ctx = _tier_demo_context()
+                if not ctx:
+                    return err(
+                        'observation_context=docker_simulation is required to start '
+                        'the tier-transition demonstration',
+                        400)
+                if ctx == OBSERVATION_PHYSICAL:
+                    return err(
+                        'tier-transition demonstration is forbidden under '
+                        'physical_observation — use docker_simulation only',
+                        403)
+                if ctx != OBSERVATION_DOCKER:
+                    return err(
+                        f'invalid observation_context {ctx!r}; '
+                        f'require {OBSERVATION_DOCKER!r}',
+                        400)
+                if not isinstance(body, dict):
+                    return err('JSON body required', 400)
+                scenario = (body.get('scenario') or body.get('action') or '').strip()
+                if not scenario:
+                    return err(
+                        'scenario is required '
+                        '(prepare|soft_path|soft_to_cautious|soft_to_quarantine|'
+                        'hard_path|lift|recover|full_soft_recovery|full_hard_recovery)',
+                        400)
+                try:
+                    pace = body.get('pace_sec')
+                    kwargs = {'scenario': scenario}
+                    if pace is not None:
+                        kwargs['pace_sec'] = float(pace)
+                    if body.get('hard_type') is not None:
+                        kwargs['hard_type'] = body.get('hard_type')
+                    st = ctrl.start(
+                        actor=(principal or {}).get('username'),
+                        **kwargs,
+                    )
+                except RuntimeError as exc:
+                    return err(str(exc), 409)
+                except (TypeError, ValueError) as exc:
+                    return err(str(exc), 400)
+                return ok(st, msg=f'tier-transition scenario={scenario} started (simulation only)')
+            if method == 'POST' and parts == ['demo', 'tier-transition', 'reset']:
+                ctx = _tier_demo_context()
+                if not ctx:
+                    return err(
+                        'observation_context=docker_simulation is required to reset '
+                        'the tier-transition demonstration',
+                        400)
+                if ctx == OBSERVATION_PHYSICAL:
+                    return err(
+                        'tier-transition demonstration reset is forbidden under '
+                        'physical_observation — use docker_simulation only',
+                        403)
+                if ctx != OBSERVATION_DOCKER:
+                    return err(
+                        f'invalid observation_context {ctx!r}; '
+                        f'require {OBSERVATION_DOCKER!r}',
+                        400)
+                try:
+                    st = ctrl.reset()
+                except RuntimeError as exc:
+                    return err(str(exc), 409)
+                return ok(st, msg='tier-transition demonstration reset')
+            return err('unknown tier-transition demo endpoint', 404)
+
+        # Quarantine rate-limit demonstration — Docker simulation only.
+        if parts[:2] == ['demo', 'quarantine-rate']:
+            from .quarantine_rate_demo import get_controller as _qrate_ctrl
+
+            def _qrate_context():
+                raw = ''
+                if isinstance(body, dict):
+                    raw = (body.get('observation_context') or body.get('mode') or '')
+                if not raw:
+                    raw = (query.get('observation_context') or query.get('mode') or [''])[0]
+                ctx = (raw or '').strip()
+                if ctx in ('docker', 'sim', 'simulation'):
+                    ctx = OBSERVATION_DOCKER
+                elif ctx in ('physical', 'phys', 'host'):
+                    ctx = OBSERVATION_PHYSICAL
+                return ctx
+
+            ctrl = _qrate_ctrl(server)
+            if method == 'GET' and parts == ['demo', 'quarantine-rate']:
+                return ok(ctrl.status())
+            if method == 'POST' and parts == ['demo', 'quarantine-rate']:
+                ctx = _qrate_context()
+                if not ctx:
+                    return err(
+                        'observation_context=docker_simulation is required to start '
+                        'the quarantine-rate demonstration',
+                        400)
+                if ctx == OBSERVATION_PHYSICAL:
+                    return err(
+                        'quarantine-rate demonstration is forbidden under '
+                        'physical_observation — use docker_simulation only',
+                        403)
+                if ctx != OBSERVATION_DOCKER:
+                    return err(
+                        f'invalid observation_context {ctx!r}; '
+                        f'require {OBSERVATION_DOCKER!r}',
+                        400)
+                try:
+                    st = ctrl.start(actor=(principal or {}).get('username'))
+                except RuntimeError as exc:
+                    return err(str(exc), 409)
+                except (TypeError, ValueError) as exc:
+                    return err(str(exc), 400)
+                return ok(st, msg='quarantine-rate demonstration started (simulation only)')
+            if method == 'POST' and parts == ['demo', 'quarantine-rate', 'reset']:
+                ctx = _qrate_context()
+                if not ctx:
+                    return err(
+                        'observation_context=docker_simulation is required to reset '
+                        'the quarantine-rate demonstration',
+                        400)
+                if ctx == OBSERVATION_PHYSICAL:
+                    return err(
+                        'quarantine-rate demonstration reset is forbidden under '
+                        'physical_observation',
+                        403)
+                if ctx != OBSERVATION_DOCKER:
+                    return err(
+                        f'invalid observation_context {ctx!r}; '
+                        f'require {OBSERVATION_DOCKER!r}',
+                        400)
+                try:
+                    st = ctrl.reset()
+                except RuntimeError as exc:
+                    return err(str(exc), 409)
+                return ok(st, msg='quarantine-rate demonstration reset')
+            return err('unknown quarantine-rate demo endpoint', 404)
+
         if method == 'GET' and parts == ['devices']:
-            return ok(device_snapshot(g, server))
+            ctx_q = (query.get('observation_context') or query.get('mode') or [''])[0]
+            return ok(device_snapshot(
+                g, server, observation_context=(ctx_q or '').strip() or None))
 
         if method == 'POST' and parts == ['devices']:
             ip = (body.get('ip') or '').strip()
@@ -690,8 +1622,68 @@ def handle(server, method, path, query, body, bearer):
 
         if len(parts) >= 2 and parts[0] == 'devices':
             ip = parts[1]
+            overlay_match = None
+            if ip not in g.storage.devices():
+                try:
+                    from .physical_phase1_views import physical_devices_for_dashboard
+                    for ov in physical_devices_for_dashboard(
+                            window_seconds=getattr(server, 'window_seconds', None)):
+                        if ov.get('ip') == ip:
+                            overlay_match = ov
+                            break
+                except Exception:
+                    try:
+                        from .physical_bridge import physical_overlay_views
+                        for ov in physical_overlay_views(
+                                window_seconds=getattr(server, 'window_seconds', None)):
+                            if ov.get('ip') == ip:
+                                overlay_match = ov
+                                break
+                    except Exception:
+                        overlay_match = None
             if method == 'GET' and len(parts) == 2:
+                if overlay_match is not None:
+                    overlay_match['enforcement_available'] = False
+                    return ok(overlay_match)
                 return ok(device_view(g._device(ip), server))
+            if overlay_match is not None and method == 'POST' and len(parts) == 3 and parts[2] == 'lift-quarantine':
+                # Physical observation lift: evaluator inbox → SQLite + state JSON.
+                # Does not enroll, attack, rebaseline, or enable enforcement.
+                from .physical_operator import submit_physical_lift
+                reason = (body.get('reason') or 'Phase 1 dashboard lift-quarantine').strip()
+                actor = (principal or {}).get('username')
+                role = (principal or {}).get('role')
+                try:
+                    view = submit_physical_lift(
+                        ip,
+                        reason=reason,
+                        actor=actor,
+                        role=role,
+                        window_seconds=getattr(server, 'window_seconds', None),
+                    )
+                except ValueError as exc:
+                    return err(str(exc), 400)
+                except TimeoutError as exc:
+                    return err(str(exc), 504)
+                view['enforcement_available'] = False
+                with g.lock:
+                    with g.storage.transaction():
+                        g.storage.event(
+                            action='quarantine_release_requested',
+                            ip=ip,
+                            reason=reason,
+                            actor=actor,
+                            role=role,
+                            observation_context=OBSERVATION_PHYSICAL,
+                            mac=view.get('mac'),
+                            pipeline_trust='physical_phase1',
+                        )
+                return ok(view, msg=f'{ip} released to CAUTIOUS')
+            if overlay_match is not None and method in ('PATCH', 'DELETE', 'POST'):
+                return err(
+                    'physical Phase 1 / host-runtime overlay is read-only in this dashboard '
+                    '(no enroll/attack/rebaseline via /p1; lift-quarantine is allowed)',
+                    409)
             if method == 'PATCH' and len(parts) == 2:
                 d = g._device(ip)
                 name = body.get('name', d['name'])
@@ -705,6 +1697,16 @@ def handle(server, method, path, query, body, bearer):
                 _attack_state(server).pop(ip, None)
                 return ok(msg=f'Device {ip} removed')
             if method == 'GET' and len(parts) == 3 and parts[2] == 'history':
+                if overlay_match is not None:
+                    # Physical overlay: real snapshots / window observations from
+                    # evaluator state JSON — never Docker feature_windows / PG.
+                    n = min(int((query.get('n') or ['100'])[0]), 1000)
+                    try:
+                        from .physical_phase1_views import physical_history_rows_for_ip
+                        rows = physical_history_rows_for_ip(ip, n=n)
+                    except Exception:
+                        rows = []
+                    return ok(rows)
                 g._device(ip)
                 n = min(int((query.get('n') or ['100'])[0]), 1000)
                 return ok(history_rows(g.storage.windows(ip, n)))
@@ -767,29 +1769,162 @@ def handle(server, method, path, query, body, bearer):
             lifted = []
             actor = (principal or {}).get('username')
             role = (principal or {}).get('role')
-            for ip, d in list(g.storage.devices().items()):
-                if d.get('deleting'):
-                    continue
-                if d.get('desired_tier') == 'QUARANTINE' or d.get('applied_tier') == 'QUARANTINE':
-                    g.release(ip, 'Phase 1 dashboard lift-all-quarantine', actor=actor, role=role)
+            # Mode scopes Lift All to the currently selected dashboard plane only.
+            mode = (body.get('mode') or body.get('observation_context') or '').strip()
+            if mode not in (OBSERVATION_DOCKER, OBSERVATION_PHYSICAL, ''):
+                return err(f'unsupported lift-all mode {mode!r}', 400)
+            if mode in ('', OBSERVATION_DOCKER):
+                for ip, d in list(g.storage.devices().items()):
+                    if d.get('deleting'):
+                        continue
+                    # Never lift physical IPs via Gateway storage (defense in depth).
+                    if observation_context_for_ip(ip) == OBSERVATION_PHYSICAL:
+                        continue
+                    if mode == OBSERVATION_DOCKER and observation_context_for_ip(ip) != OBSERVATION_DOCKER:
+                        continue
+                    if d.get('desired_tier') == 'QUARANTINE' or d.get('applied_tier') == 'QUARANTINE':
+                        g.release(ip, 'Phase 1 dashboard lift-all-quarantine', actor=actor, role=role)
+                        lifted.append(ip)
+            if mode == OBSERVATION_PHYSICAL:
+                from .physical_operator import submit_physical_lift_all
+                try:
+                    phys = submit_physical_lift_all(
+                        reason='Phase 1 dashboard lift-all-quarantine',
+                        actor=actor,
+                        role=role,
+                        window_seconds=getattr(server, 'window_seconds', None),
+                    )
+                except ValueError as exc:
+                    return err(str(exc), 400)
+                except TimeoutError as exc:
+                    return err(str(exc), 504)
+                for ip in phys:
+                    with g.lock:
+                        with g.storage.transaction():
+                            g.storage.event(
+                                action='quarantine_release_requested',
+                                ip=ip,
+                                reason='Phase 1 dashboard lift-all-quarantine',
+                                actor=actor,
+                                role=role,
+                                observation_context=OBSERVATION_PHYSICAL,
+                                pipeline_trust='physical_phase1',
+                            )
                     lifted.append(ip)
             return ok(lifted, msg=f'lifted {len(lifted)} devices')
 
         if method == 'GET' and parts == ['events', 'anomalies']:
             n = min(int((query.get('n') or ['200'])[0]), 1000)
-            names = {ip: d.get('name', ip) for ip, d in g.storage.devices().items()}
-            return ok(anomaly_rows(g.storage.windows(limit=n), names)[-n:])
+            ctx_q = (query.get('observation_context') or query.get('mode') or [''])[0]
+            ctx_q = (ctx_q or '').strip()
+            # Normalize short aliases used by operators / older clients.
+            if ctx_q in ('docker', 'sim', 'simulation'):
+                ctx_q = OBSERVATION_DOCKER
+            elif ctx_q in ('physical', 'phys', 'host'):
+                ctx_q = OBSERVATION_PHYSICAL
+            release = getattr(g.storage, 'release_thread', None)
+            if callable(release):
+                try:
+                    release()
+                except Exception:
+                    pass
+            docker_rows = []
+            if ctx_q in ('', OBSERVATION_DOCKER):
+                names = {ip: d.get('name', ip) for ip, d in g.storage.devices().items()}
+                # Cap scan — anomaly filter only needs recent scored windows.
+                docker_rows = anomaly_rows(
+                    g.storage.windows(limit=min(max(n * 4, n), 400)), names)[-n:]
+                for row in docker_rows:
+                    row.setdefault('observation_context', OBSERVATION_DOCKER)
+                    row.setdefault('event_type', (
+                        'hard_rule' if row.get('layer') == 'hard_rule'
+                        else 'ml_anomaly_observation'))
+                if callable(release):
+                    try:
+                        release()
+                    except Exception:
+                        pass
+            phys_rows = []
+            phys_meta = {}
+            if ctx_q in ('', OBSERVATION_PHYSICAL):
+                try:
+                    # TTL cache + direct SQLite read (never ThreadPoolExecutor
+                    # from HTTP workers — that deadlocks ThreadingHTTPServer).
+                    bundle = _physical_anomaly_bundle_cached(n) or {}
+                    phys_rows = bundle.get('events') or []
+                    phys_meta = dict(bundle.get('meta') or {})
+                    age = time.time() - float(_PHYS_ANOM_CACHE.get('at') or 0)
+                    if age > 0.05:
+                        phys_meta['cache_age_sec'] = round(age, 2)
+                except Exception as exc:
+                    try:
+                        from .physical_phase1_views import physical_anomaly_event_rows
+                        phys_rows = physical_anomaly_event_rows(n=n) or []
+                        phys_meta = {'limit': n, 'returned': len(phys_rows)}
+                    except Exception:
+                        phys_rows = []
+                        phys_meta = {
+                            'limit': n, 'returned': 0,
+                            'error': f'physical_events_unavailable:{type(exc).__name__}',
+                            'observation_context': OBSERVATION_PHYSICAL,
+                        }
+            if ctx_q == OBSERVATION_PHYSICAL:
+                meta = dict(phys_meta)
+                meta.setdefault('limit', n)
+                meta.setdefault('returned', len(phys_rows[-n:]))
+                meta['observation_context'] = OBSERVATION_PHYSICAL
+                return ok(phys_rows[-n:], meta=meta)
+            if ctx_q == OBSERVATION_DOCKER:
+                return ok(docker_rows[-n:], meta={
+                    'limit': n,
+                    'returned': len(docker_rows[-n:]),
+                    'observation_context': OBSERVATION_DOCKER,
+                    'source': 'postgresql_feature_windows',
+                })
+            # Combined (legacy clients): tag both; UI filters by mode devices.
+            combined = list(docker_rows) + list(phys_rows)
+            combined.sort(key=lambda r: str(r.get('ts') or ''))
+            return ok(combined[-n:], meta={
+                'limit': n,
+                'returned': len(combined[-n:]),
+                'observation_context': 'combined',
+                'physical_meta': phys_meta,
+            })
 
         if method == 'GET' and parts == ['events', 'tier-changes']:
+            ctx_q = (query.get('observation_context') or query.get('mode') or [''])[0]
+            ctx_q = (ctx_q or '').strip()
+            if ctx_q in ('physical', 'phys', 'host'):
+                ctx_q = OBSERVATION_PHYSICAL
+            elif ctx_q in ('docker', 'sim', 'simulation'):
+                ctx_q = OBSERVATION_DOCKER
+            if ctx_q == OBSERVATION_PHYSICAL:
+                n = min(int((query.get('n') or ['200'])[0]), 1000)
+                try:
+                    from .physical_phase1_views import physical_tier_change_bundle
+                    bundle = physical_tier_change_bundle(n=n) or {}
+                    rows = bundle.get('events') or []
+                    meta = dict(bundle.get('meta') or {})
+                    meta.setdefault('observation_context', OBSERVATION_PHYSICAL)
+                    return ok(rows, meta=meta)
+                except Exception as exc:
+                    return ok([], meta={
+                        'observation_context': OBSERVATION_PHYSICAL,
+                        'error': f'physical_tier_changes_unavailable:{type(exc).__name__}',
+                        'returned': 0,
+                    })
             names = {ip: d.get('name', ip) for ip, d in g.storage.devices().items()}
             # Filter at storage — unfiltered events() is flooded by window/policy_applied.
+            # Default / Docker: lab storage only (unchanged).
             return ok(tier_change_rows(
                 g.storage.events(
                     actions=('tier_changed', 'quarantine_release_requested'),
                     limit=500,
                 ),
                 names,
-            ))
+            ), meta={
+                'observation_context': OBSERVATION_DOCKER if ctx_q == OBSERVATION_DOCKER else 'docker_default',
+            })
 
         if method == 'GET' and parts == ['traffic']:
             n = min(int((query.get('n') or ['500'])[0]), 2000)
@@ -801,7 +1936,10 @@ def handle(server, method, path, query, body, bearer):
             return ok(network_load(g, limit=n))
 
         if method == 'GET' and parts == ['topology']:
-            return ok(topology(g, server.topology, server))
+            ctx_q = (query.get('observation_context') or query.get('mode') or [''])[0]
+            return ok(topology(
+                g, server.topology, server,
+                observation_context=(ctx_q or '').strip() or None))
 
         if method == 'GET' and parts == ['audit-log']:
             if principal and principal['role'] == 'viewer':
@@ -816,30 +1954,11 @@ def handle(server, method, path, query, body, bearer):
                 'attack_simulation_started', 'attack_simulation_stopped',
                 'policy_applied', 'device_ip_rebound', 'device_rebinding_enrolled',
             )
-            rows = []
-            for event in g.storage.events(actions=wanted, limit=max(n * 2, 200)):
-                action = event.get('action')
-                if action in _AUDIT_SKIP:
-                    continue
-                detail = {k: v for k, v in event.items()
-                          if k not in ('action', 'ip', 'timestamp', 'id', 'actor', 'role')}
-                rows.append({
-                    'ts': event.get('timestamp'),
-                    'timestamp': event.get('timestamp'),
-                    'username': event.get('actor') or event.get('username') or 'system',
-                    'role': event.get('role') or 'system',
-                    'action': _audit_action_label(action),
-                    'raw_action': action,
-                    'target': event.get('ip', ''),
-                    'detail': json.dumps(detail, default=str),
-                    'ip_addr': event.get('ip', ''),
-                    'previous': event.get('previous'),
-                    'new_state': event.get('tier'),
-                    'reason': event.get('reason') or event.get('error'),
-                    'result': 'error' if action and ('fail' in action or 'error' in action) else 'ok',
-                })
-                if len(rows) >= n:
-                    break
+            names = {ip: d.get('name', ip) for ip, d in g.storage.devices().items()}
+            events = g.storage.events(actions=wanted, limit=max(n * 2, 200))
+            enforcement_rows = g.storage.enforcement(limit=500)
+            rows = build_audit_log_rows(
+                events, device_names=names, enforcement_rows=enforcement_rows)[:n]
             return ok(rows)
 
         if method == 'GET' and parts == ['enforcement']:

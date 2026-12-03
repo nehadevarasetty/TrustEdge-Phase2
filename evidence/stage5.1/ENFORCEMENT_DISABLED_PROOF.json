@@ -1,0 +1,23 @@
+{
+  "modules_scanned": [
+    "physical_phase1/pin.py",
+    "physical_phase1/adapter.py",
+    "physical_phase1/__init__.py",
+    "physical_phase1/storage.py",
+    "physical_phase1/windows.py",
+    "physical_phase1/evaluator.py",
+    "physical_phase1/__main__.py",
+    "physical_phase1/state.py",
+    "host_capture/runtime_wire.py",
+    "host_capture/tee.py",
+    "host_capture/config.py",
+    "host_capture/metadata.py",
+    "host_capture/ipc.py",
+    "host_capture/exporter.py",
+    "host_capture/__init__.py",
+    "host_capture/schemas.py"
+  ],
+  "nft_import_hits": [],
+  "enforcement_available_default_false": true,
+  "verdict": "INTENTIONALLY DISABLED"
+}

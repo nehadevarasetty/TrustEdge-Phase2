@@ -215,6 +215,39 @@ def train_if(vectors, device, densify_volume_tail=False):
     return dict(model=model, scaler=scaler, calibration=calibration,
         schema=FEATURE_SCHEMA, sklearn_version=sklearn.__version__, origin='local_training')
 
+
+def _coerce_window_seconds(value):
+    """Return a positive int window duration, or None when metadata is absent/untrusted."""
+    if value is None or value == '':
+        return None
+    try:
+        seconds = int(value)
+    except (TypeError, ValueError):
+        return None
+    if not 1 <= seconds <= 600:
+        return None
+    return seconds
+
+
+def assert_window_seconds_compatible(bundle, window_seconds):
+    """Fail closed when scoring duration does not match training metadata.
+
+    Models without trustworthy window_seconds metadata are unverified — never
+    assumed to match the active capture cadence (including lab 5s windows).
+    """
+    active = _coerce_window_seconds(window_seconds)
+    if active is None:
+        raise DetectionError('scoring window duration is missing or invalid')
+    trained = _coerce_window_seconds(bundle.get('window_seconds'))
+    if trained is None:
+        raise DetectionError(
+            'model missing trustworthy window_seconds metadata; explicit rebaseline required')
+    if trained != active:
+        raise DetectionError(
+            f'model trained at {trained}s windows cannot score {active}s windows; '
+            'explicit rebaseline required')
+
+
 def train_ae(bundle, vectors):
     scaler = StandardScaler()
     X = scaler.fit_transform(np.asarray(vectors))
@@ -322,10 +355,14 @@ class Phase1Detector:
 
     @staticmethod
     def model_info(bundle):
-        return dict(isolation_forest=True, autoencoder='ae_model' in bundle,
+        info = dict(isolation_forest=True, autoencoder='ae_model' in bundle,
                     sklearn_version=bundle['sklearn_version'], feature_count=14,
                     origin=bundle.get('origin','local_training'),
                     ae_threshold=bundle['calibration'].get('ae_threshold'))
+        trained = _coerce_window_seconds(bundle.get('window_seconds'))
+        if trained is not None:
+            info['window_seconds'] = trained
+        return info
 
     def prepare(self):
         # Old five-feature baselines cannot be used with Phase 1 models.
@@ -342,13 +379,29 @@ class Phase1Detector:
                 self.storage.save(d)
                 self.storage.event(action='feature_schema_reset', ip=d['ip'])
             bundle = self.load(d)
+            # Models without trustworthy window_seconds cannot be scored safely
+            # against the active capture cadence — force an explicit rebaseline.
+            if (bundle is not None and not d.get('learning')
+                    and _coerce_window_seconds(bundle.get('window_seconds')) is None):
+                d.update(model_info=None, signature_state=new_state(), anomaly_streak=0,
+                         normal_streak=0, baseline=[], rolling=[], detection_windows=0,
+                         learning=True, streak=0, candidate=None,
+                         generation=d['generation'] + 1,
+                         learning_started_at=None, learning_completed_at=None)
+                if d['desired_tier'] == 'TRUSTED':
+                    d['desired_tier'] = 'CAUTIOUS'
+                self.storage.delete_model(d['ip'])
+                self.storage.save(d)
+                self.storage.event(action='window_seconds_rebaseline_required', ip=d['ip'],
+                                   reason='model missing trustworthy window_seconds metadata')
+                bundle = None
             if bundle is not None and d.get('model_info') != self.model_info(bundle):
                 d['model_info'] = self.model_info(bundle)
                 self.storage.save(d)
             if not d['learning'] and bundle is None and not d.get('deleting'):
                 raise DetectionError(f"Missing persisted model for {d['ip']}; rebaseline explicitly")
 
-    def process(self, device, features, packets):
+    def process(self, device, features, packets, window_seconds=None):
         rule = hard_rule_check(features, packets)
         if rule:
             return 1., True, False, rule
@@ -359,12 +412,19 @@ class Phase1Detector:
         if device['learning']:
             device['baseline'].append(features)
             if len(device['baseline']) >= BASELINE_WINDOWS:
-                self.save(device, train_if(device['baseline'], device))
+                bundle = train_if(device['baseline'], device)
+                trained = _coerce_window_seconds(window_seconds)
+                if trained is None:
+                    raise DetectionError(
+                        'cannot train baseline without a valid window_seconds duration')
+                bundle['window_seconds'] = trained
+                self.save(device, bundle)
                 device['learning'] = False
             return None, False, False, 'learning'
         bundle = self.load(device)
         if bundle is None:
             raise DetectionError('trained model missing; explicit rebaseline required')
+        assert_window_seconds_compatible(bundle, window_seconds)
         value, suppressed = score(bundle, features)
         # Rolling buffer still feeds first-time AE training. Periodic Isolation
         # Forest refit on rolling traffic is disabled for this release: the

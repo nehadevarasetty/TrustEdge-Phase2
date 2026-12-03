@@ -1,0 +1,28 @@
+# Mirror of deployment/raspberry-pi/trustedge-lab.service.example
+# Live path on Pi: /etc/systemd/system/trustedge-lab.service
+# WorkingDirectory must be /opt/trustedge-p1-stage/lab
+
+[Unit]
+Description=TrustEdge lab Docker Compose stack (physical + MailHog overlays)
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/trustedge-p1-stage/lab
+ExecStart=/usr/bin/docker compose \
+  -f docker-compose.yml \
+  -f docker-compose.physical-phase1.yml \
+  -f docker-compose.mailhog.yml \
+  up -d
+ExecStop=/usr/bin/docker compose \
+  -f docker-compose.yml \
+  -f docker-compose.physical-phase1.yml \
+  -f docker-compose.mailhog.yml \
+  stop
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

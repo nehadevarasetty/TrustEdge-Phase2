@@ -35,6 +35,11 @@ class LocalServer(ThreadingMixIn, HTTPServer):
         self.topology = topology
         # Phase 1 dashboard attack-sim toggles (ip → {type, started_at}); not a second engine.
         self.attack_simulations = {}
+        # Active capture/scoring window duration (LiveCollector.seconds, else Phase 1 default 60).
+        if collector is not None:
+            self.window_seconds = int(collector.seconds)
+        else:
+            self.window_seconds = 60
         phase1_auth.ensure_seed_users(gateway.storage)
         super().__init__(address, Handler)
 
@@ -65,7 +70,9 @@ class Handler(BaseHTTPRequestHandler):
                   '/dashboard.css': ('dashboard.css', 'text/css; charset=utf-8'),
                   '/dashboard.js': ('dashboard.js', 'text/javascript; charset=utf-8'),
                   '/vendor/chart.umd.min.js': ('vendor/chart.umd.min.js',
-                                              'text/javascript; charset=utf-8')}
+                                              'text/javascript; charset=utf-8'),
+                  '/trust_timeline.js': ('trust_timeline.js',
+                                        'text/javascript; charset=utf-8')}
         if path not in assets:
             return False
         name, content_type = assets[path]
@@ -73,7 +80,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(data)))
-        # Vendor JS may be cached; HTML stays no-store so operators always get UI fixes.
+        # Vendor JS may be cached; HTML/app JS stays no-store so operators always get UI fixes.
         cache = 'public, max-age=86400' if name.startswith('vendor/') else 'no-store'
         self.send_header('Cache-Control', cache)
         self.send_header('X-Content-Type-Options', 'nosniff')
@@ -113,7 +120,24 @@ class Handler(BaseHTTPRequestHandler):
         self.server.pairing_code = None
         return self.reply(200, {'token': self.server.token})
 
+    def _release_storage_thread(self):
+        storage = getattr(getattr(self.server, 'gateway', None), 'storage', None)
+        release = getattr(storage, 'release_thread', None)
+        if callable(release):
+            try:
+                release()
+            except Exception:
+                pass
+
     def dispatch(self):
+        try:
+            return self._dispatch()
+        finally:
+            # WebSocket keeps the worker thread; it releases around DB checks itself.
+            if not (urlsplit(self.path).path in ('/p1/ws', '/p1/ws/')):
+                self._release_storage_thread()
+
+    def _dispatch(self):
         url = urlsplit(self.path)
         # Phase 1 dashboard polls several endpoints concurrently and may wait briefly
         # on the gateway lock. A 5s socket timeout aborted valid in-flight replies and
@@ -146,6 +170,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.command == 'GET' and parts == ['status']:
                 result = g.status()
                 result['mode'] = self.server.mode
+                result['window_seconds'] = getattr(self.server, 'window_seconds', None)
                 c = self.server.collector
                 result['capture'] = {'error': c.error, 'dropped': c.dropped} if c else None
                 if c and (c.error or not c.running):
@@ -262,6 +287,7 @@ class Handler(BaseHTTPRequestHandler):
         secret = phase1_auth.jwt_secret(self.server.token)
         from . import admin_auth
         session = admin_auth.decode_session(self.server.gateway.storage, bearer or '', secret)
+        self._release_storage_thread()
         if session is None:
             return self.reply(401, {'status': 'error', 'message': 'Invalid, expired, or revoked token'})
         # Reject using the gateway service token as a WebSocket credential.
@@ -285,10 +311,12 @@ class Handler(BaseHTTPRequestHandler):
                             self.server.gateway.storage, bearer or '', secret) is None:
                         return
                     last_auth_check = time.monotonic()
+                    self._release_storage_thread()
                 payload = json.dumps({
                     'type': 'window_end',
                     'data': phase1_compat.device_snapshot(self.server.gateway, self.server),
                 }).encode()
+                self._release_storage_thread()
                 header_bytes = bytes([0x81, len(payload)]) if len(payload) < 126 else (
                     bytes([0x81, 126]) + struct.pack('!H', len(payload)))
                 self.wfile.write(header_bytes + payload)
@@ -325,6 +353,8 @@ class Handler(BaseHTTPRequestHandler):
                         self.wfile.flush()
         except OSError:
             return
+        finally:
+            self._release_storage_thread()
 
     do_GET = dispatch
     do_POST = dispatch

@@ -1,0 +1,464 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"/><style>
+@page { size: A4; margin: 18mm 16mm 20mm 16mm;
+  @bottom-center { content: "TrustEdge — page " counter(page); font-size: 9pt; color: #444; }
+  @top-right { content: "lab / academic"; font-size: 8pt; color: #666; } }
+html { font-size: 10.5pt; }
+body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; line-height: 1.45; color: #111; }
+h1 { font-size: 18pt; color: #1a365d; border-bottom: 2px solid #1a365d; page-break-before: always; }
+h1:first-of-type { page-break-before: avoid; }
+h2 { font-size: 13pt; color: #1a365d; page-break-after: avoid; }
+h3 { font-size: 11.5pt; color: #2c5282; page-break-after: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 0.7em 0 1em; font-size: 9pt; }
+th, td { border: 1px solid #cbd5e0; padding: 4px 6px; vertical-align: top; }
+th { background: #edf2f7; }
+code { font-family: Menlo, Consolas, monospace; font-size: 8.5pt; background: #f7fafc; }
+pre { background: #f7fafc; border: 1px solid #e2e8f0; padding: 8px; font-size: 8pt; white-space: pre-wrap; word-break: break-word; page-break-inside: avoid; }
+blockquote { border-left: 3px solid #2c5282; margin-left: 0; padding: 4px 10px; background: #ebf8ff; }
+</style></head><body><h1 id="trustedge-testing-and-qa-report">TrustEdge — Testing and QA Report</h1>
+<p><strong>Execution date:</strong> 2026-12-02 10:58 UTC<br />
+<strong>Host:</strong> macOS development machine (Python 3.11.18)<br />
+<strong>Physical LIVE enforcement:</strong> DISABLED / not exercised<br />
+<strong>Docker lab E2E this pass:</strong> <strong>NOT RUN</strong> (Docker daemon unavailable during audit)<br />
+<strong>Source changes:</strong> none  </p>
+<hr />
+<h2 id="a-testing-inventory">A. Testing inventory</h2>
+<h3 id="existing-test-tree">Existing test tree</h3>
+<p>Directory: <code>tests/</code> (~45 modules, <strong>346</strong> <code>test_*</code> methods counted).</p>
+<table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Example modules</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit — trust/policy</td>
+<td><code>test_phase1_policy.py</code>, trust logic via ML/parity</td>
+<td>Present</td>
+</tr>
+<tr>
+<td>Unit — ML</td>
+<td><code>test_phase1_ml.py</code>, <code>test_phase1_pipeline_parity.py</code>, <code>test_baseline_densify.py</code>, <code>test_stage64_model_compat_*</code></td>
+<td>Present</td>
+</tr>
+<tr>
+<td>Unit — features/signatures</td>
+<td>parity + <code>test_signatures.py</code></td>
+<td>Present</td>
+</tr>
+<tr>
+<td>Unit — auth</td>
+<td><code>test_phase1_auth.py</code></td>
+<td>Present</td>
+</tr>
+<tr>
+<td>Unit — storage/physical</td>
+<td><code>test_physical_storage_state.py</code>, <code>test_window_counts.py</code></td>
+<td>Present</td>
+</tr>
+<tr>
+<td>Unit — hardware render</td>
+<td><code>test_hardware.py</code></td>
+<td>Present</td>
+</tr>
+<tr>
+<td>Integration — host capture</td>
+<td><code>test_host_capture_ipc.py</code>, <code>test_host_capture_tee.py</code>, <code>test_stage52_*</code>, <code>test_stage62_*</code></td>
+<td>Present</td>
+</tr>
+<tr>
+<td>Integration — evaluator</td>
+<td><code>test_physical_evaluator.py</code>, <code>test_stage53_*</code>, <code>test_stage5_final_e2e.py</code></td>
+<td>Present</td>
+</tr>
+<tr>
+<td>API / compat</td>
+<td><code>test_phase1_compat.py</code>, <code>test_api_health_separation.py</code>, <code>test_window_seconds_api.py</code></td>
+<td>Present</td>
+</tr>
+<tr>
+<td>Dashboard / frontend assets</td>
+<td><code>test_dashboard.py</code>, <code>test_dashboard_assets.py</code>, <code>test_dashboard_modes.py</code>, <code>test_trust_timeline_js.py</code></td>
+<td>Present (JS logic tests; <strong>no</strong> Jest/React suite)</td>
+</tr>
+<tr>
+<td>Security / hardening</td>
+<td><code>test_backend_hardening.py</code>, <code>test_audit_redaction.py</code></td>
+<td>Present</td>
+</tr>
+<tr>
+<td>Notifications</td>
+<td><code>test_notifications_mail.py</code></td>
+<td>Present</td>
+</tr>
+<tr>
+<td>Postgres admin</td>
+<td><code>test_postgresql_admin.py</code></td>
+<td>Present</td>
+</tr>
+<tr>
+<td>Linux nft / packet path</td>
+<td><code>test_nft_linux.py</code></td>
+<td>Present but <strong>skipped on macOS</strong> unless <code>TRUSTEDGE_NFT_TESTS=1</code> on Linux</td>
+</tr>
+<tr>
+<td>Lab scripts</td>
+<td><code>lab/scripts/*smoke*</code>, <code>live_three_window_validate.py</code></td>
+<td>Present; not executed this pass</td>
+</tr>
+<tr>
+<td>CI/CD</td>
+<td><code>.github</code> workflows</td>
+<td><strong>Missing</strong> (not found)</td>
+</tr>
+<tr>
+<td>Fixtures</td>
+<td><code>tests/fixtures/phase1_reference.py</code></td>
+<td>Present</td>
+</tr>
+</tbody>
+</table>
+<h3 id="missing-weak-coverage-not-implemented-as-automated-tests">Missing / weak coverage (not implemented as automated tests)</h3>
+<ul>
+<li>Browser visual/E2E (Playwright/Cypress) — <strong>not present</strong></li>
+<li>Full physical eth1 capture E2E on Mac — <strong>impossible / Pi-only</strong></li>
+<li>Performance benchmarks with recorded SLAs — <strong>not present</strong> as formal suite</li>
+<li>Load/soak automation beyond ad-hoc <code>obs_*</code> / <code>laptop_soak_monitor.py</code> scripts — <strong>manual/ad-hoc</strong></li>
+<li>Rate-limit tests — <strong>N/A if feature absent</strong></li>
+</ul>
+<hr />
+<h2 id="be-execution-results-safe-mac">B–E. Execution results (safe Mac)</h2>
+<h3 id="commands">Commands</h3>
+<pre><code class="language-sh">.venv/bin/python -m compileall -q trustedge physical_phase1 host_capture tests
+# Result: COMPILE_OK
+
+.venv/bin/python -m unittest discover -s tests -v
+# Sandboxed first run: Ran 346 in ~80s — FAILED (failures=3, errors=2, skipped=3)
+# Root cause: sandbox blocked AF_UNIX bind (PermissionError)
+
+# Re-run of the 5 affected tests outside sandbox:
+.venv/bin/python -m unittest \
+  tests.test_host_capture_ipc.IpcTests.test_send_and_recv_packet_control \
+  tests.test_stage51_adversarial.IpcFramingTests.test_stream_length_prefix_roundtrip \
+  tests.test_stage53_lifecycle_and_put_nowait... \
+  -v
+# Result: Ran 5 — OK
+
+.venv/bin/pytest tests/ --ignore=tests/test_nft_linux.py -q \
+  --cov=trustedge --cov=physical_phase1 --cov=host_capture \
+  --cov-report=term-missing:skip-covered
+# Result: 344 passed; TOTAL coverage **69%** (8373 statements, 2562 missed)
+</code></pre>
+<h3 id="interpretation">Interpretation</h3>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tests collected (unittest)</td>
+<td>346</td>
+</tr>
+<tr>
+<td>Passed (effective, unsandboxed)</td>
+<td>341 + 5 reconfirmed = <strong>346 intended green</strong> aside from skips</td>
+</tr>
+<tr>
+<td>Failed (product)</td>
+<td><strong>0</strong> after unsandboxed re-run</td>
+</tr>
+<tr>
+<td>Errors (product)</td>
+<td><strong>0</strong> after unsandboxed re-run</td>
+</tr>
+<tr>
+<td>Skipped (nft Linux)</td>
+<td>2 KernelPolicyTests (+ sandbox-induced skip noise in first run)</td>
+</tr>
+<tr>
+<td>Line coverage (pytest-cov)</td>
+<td><strong>69%</strong> overall for trustedge+physical_phase1+host_capture</td>
+</tr>
+<tr>
+<td>Docker system tests</td>
+<td><strong>Skipped</strong> — daemon down</td>
+</tr>
+<tr>
+<td>Physical attacks</td>
+<td><strong>Not run</strong> (policy)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="notable-low-coverage-modules-measured">Notable low-coverage modules (measured)</h3>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Coverage</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>physical_phase1/__main__.py</code></td>
+<td>0%</td>
+<td>CLI entry</td>
+</tr>
+<tr>
+<td><code>physical_phase1/export_timeline_sidecar.py</code></td>
+<td>0%</td>
+<td>sidecar</td>
+</tr>
+<tr>
+<td><code>trustedge/physical_operator.py</code></td>
+<td>0%</td>
+<td>operator inbox path</td>
+</tr>
+<tr>
+<td><code>trustedge/__main__.py</code></td>
+<td>0%</td>
+<td>entry</td>
+</tr>
+<tr>
+<td><code>trustedge/bootstrap_admin.py</code></td>
+<td>0%</td>
+<td>bootstrap CLI</td>
+</tr>
+<tr>
+<td><code>trustedge/collection.py</code></td>
+<td>18%</td>
+<td>live sniffer path</td>
+</tr>
+<tr>
+<td><code>physical_phase1/evaluator.py</code></td>
+<td>58%</td>
+<td>large module</td>
+</tr>
+<tr>
+<td><code>trustedge/features.py</code></td>
+<td>97%</td>
+<td>strong</td>
+</tr>
+<tr>
+<td><code>trustedge/service.py</code></td>
+<td>95%</td>
+<td>strong</td>
+</tr>
+<tr>
+<td><code>trustedge/detection.py</code></td>
+<td>88%</td>
+<td>strong</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Do not claim 100% coverage.</strong></p>
+<hr />
+<h2 id="unit-integration-system-mapping">Unit / integration / system mapping</h2>
+<h3 id="what-existing-unit-tests-prove-examples">What existing unit tests prove (examples)</h3>
+<ul>
+<li>Feature schema order and hard-rule boundaries (parity tests) → Phase 1 math frozen.</li>
+<li>Trust EWMA / sticky Q / one-tier ML downgrades (<code>test_phase1_policy.py</code>) → policy corrections enforced.</li>
+<li>Auth bearer missing/invalid (<code>test_phase1_auth.py</code>) → 401 paths.</li>
+<li>Audit redaction (<code>test_audit_redaction.py</code>) → secrets scrubbed in audit strings.</li>
+<li>Dashboard mode isolation (<code>test_dashboard_modes.py</code>) → Docker vs physical UI separation helpers.</li>
+<li>Model compat gates (<code>test_stage64_*</code>) → incompatible pickles fail closed.</li>
+</ul>
+<h3 id="integration-flows-covered-synthetically">Integration flows covered synthetically</h3>
+<ol>
+<li>Tee / IPC framing (host_capture tests)  </li>
+<li>Evaluator lifecycle start/stop (stage53) — <strong>passes unsandboxed</strong>  </li>
+<li>Synthetic put_nowait → dashboard path (stage5_final_e2e)  </li>
+<li>API health separation / compat routes  </li>
+</ol>
+<h3 id="system-e2e-scenarios-documentation-status">System / E2E scenarios (documentation status)</h3>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Automated?</th>
+<th>This pass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>New Docker device joins</td>
+<td>Lab enroll script</td>
+<td>Not run (Docker down)</td>
+</tr>
+<tr>
+<td>Normal → TRUSTED</td>
+<td>Lab + policy tests</td>
+<td>Unit/policy yes; lab no</td>
+</tr>
+<tr>
+<td>Anomaly / hard rule</td>
+<td>Parity + simulation</td>
+<td>Yes (unit/sim)</td>
+</tr>
+<tr>
+<td>Operator recovery</td>
+<td>Compat/API tests</td>
+<td>Partial automated</td>
+</tr>
+<tr>
+<td>Dashboard update</td>
+<td>Asset/JS tests</td>
+<td>Partial</td>
+</tr>
+<tr>
+<td>Service unavailable</td>
+<td>Some hardening</td>
+<td>Partial</td>
+</tr>
+<tr>
+<td>Physical Windows attack demo</td>
+<td>Manual runbook</td>
+<td>Not executed</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="f-regression-checklist-rerun-on-every-change">F. Regression checklist (rerun on every change)</h2>
+<ol>
+<li><code>compileall</code> on trustedge / physical_phase1 / host_capture / tests  </li>
+<li><code>unittest discover -s tests -v</code> (or pytest excluding nft on Mac)  </li>
+<li>Confirm <code>test_phase1_pipeline_parity</code> + <code>test_phase1_policy</code> + <code>test_phase1_ml</code> green  </li>
+<li>Confirm <code>test_dashboard_modes</code> + <code>test_audit_redaction</code> green  </li>
+<li>Confirm IPC/evaluator lifecycle green on unsandboxed Mac  </li>
+<li>If Docker available: <code>lab_status.sh</code> + <code>comm_smoke_test.sh</code> (no <code>-v</code>)  </li>
+<li>If Pi available: read-only enforcement marker absent + <code>/p1/status</code>  </li>
+<li>Never enable LIVE as part of regression  </li>
+</ol>
+<hr />
+<h2 id="g-performance-and-reliability">G. Performance and reliability</h2>
+<table>
+<thead>
+<tr>
+<th>Probe</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unittest wall time</td>
+<td>~80s for 346 tests (sandboxed run)</td>
+</tr>
+<tr>
+<td>Pytest+cov wall time</td>
+<td>~121s for 344 tests</td>
+</tr>
+<tr>
+<td>Packet throughput / CPU / memory under load</td>
+<td><strong>Not measured this pass</strong> (no invented benchmarks)</td>
+</tr>
+<tr>
+<td>Docker soak</td>
+<td><strong>Not run</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Ad-hoc scripts exist (<code>lab/scripts/obs_soak_monitor.py</code>, <code>pi_resource_profile.py</code>) but were not executed here.</p>
+<hr />
+<h2 id="h-coverage-report-table-summary">H. Coverage report table (summary)</h2>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Tests existing</th>
+<th>Executed this pass</th>
+<th>Coverage</th>
+<th>Status</th>
+<th>Missing</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>trustedge core ML/trust/features</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>high (features 97%, detection 88%, trust 89%)</td>
+<td>Pass</td>
+<td>drift monitors</td>
+</tr>
+<tr>
+<td>phase1_compat API</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>70%</td>
+<td>Pass</td>
+<td>more RBAC matrix cases</td>
+</tr>
+<tr>
+<td>physical evaluator</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>58%</td>
+<td>Pass</td>
+<td>more inbox/operator paths</td>
+</tr>
+<tr>
+<td>host_capture IPC</td>
+<td>Yes</td>
+<td>Yes (unsandboxed)</td>
+<td>72–94%</td>
+<td>Pass</td>
+<td>—</td>
+</tr>
+<tr>
+<td>collection sniffer</td>
+<td>Few</td>
+<td>Indirect</td>
+<td>18%</td>
+<td>Gap</td>
+<td>live iface tests (Linux/Pi)</td>
+</tr>
+<tr>
+<td>Frontend React unit</td>
+<td>No</td>
+<td>N/A</td>
+<td>N/A</td>
+<td>N/A</td>
+<td>N/A (static UI)</td>
+</tr>
+<tr>
+<td>Frontend JS helpers</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>n/a line (asset tests)</td>
+<td>Pass</td>
+<td>browser E2E</td>
+</tr>
+<tr>
+<td>nft Linux</td>
+<td>Yes</td>
+<td>Skipped</td>
+<td>n/a</td>
+<td>Blocked on Mac</td>
+<td>run on Linux with NFT=1</td>
+</tr>
+<tr>
+<td>Docker lab E2E</td>
+<td>Scripts</td>
+<td>Skipped</td>
+<td>n/a</td>
+<td>Blocked</td>
+<td>daemon</td>
+</tr>
+<tr>
+<td>Physical attack E2E</td>
+<td>Scripts</td>
+<td>Not run</td>
+<td>n/a</td>
+<td>Policy</td>
+<td>approval</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="release-testing-verdict-qa-only">Release testing verdict (QA only)</h2>
+<p><strong>Ready with limitations</strong> for Mac offline/unit quality; Docker lab and physical packet E2E not re-validated in this pass.</p></body></html>
