@@ -12,16 +12,23 @@ if [[ ! -f .env ]]; then
   exit 1
 fi
 
-# Ensure 60s windows for a ~50 minute × 50-window demo (Pi-like cadence).
+# Lab simulation uses 5s capture windows. Never silently rewrite to 60s — that
+# mismatches traffic generators and any models trained at 5s without rebaseline.
+# Collapse duplicate keys to a single TRUSTEDGE_WINDOW_SECONDS=5 entry.
 if grep -q '^TRUSTEDGE_WINDOW_SECONDS=' .env; then
-  sed -i.bak 's/^TRUSTEDGE_WINDOW_SECONDS=.*/TRUSTEDGE_WINDOW_SECONDS=60/' .env
+  # Keep first occurrence content for backup, then rewrite file to a single 5s line.
+  grep -v '^TRUSTEDGE_WINDOW_SECONDS=' .env > .env.tmp
+  printf 'TRUSTEDGE_WINDOW_SECONDS=5\n' >> .env.tmp
+  mv .env.tmp .env
 else
-  printf '\nTRUSTEDGE_WINDOW_SECONDS=60\n' >> .env
+  printf '\nTRUSTEDGE_WINDOW_SECONDS=5\n' >> .env
 fi
-echo "[demo] TRUSTEDGE_WINDOW_SECONDS=60 (approx 50 minutes for 50 valid windows)"
+echo "[demo] TRUSTEDGE_WINDOW_SECONDS=5 (lab accelerated capture; ~4–5 min for 50 valid windows)"
+echo "[demo] NOTE: production/Pi cadence remains 60s when TRUSTEDGE_WINDOW_SECONDS is unset."
 
-echo "[demo] Volume preservation: using existing named volume lab-db (compose up without -v)."
-docker volume inspect lab_lab-db >/dev/null 2>&1 && echo "[demo] lab_lab-db present" || echo "[demo] lab_lab-db will be created on first up"
+echo "[demo] Volume preservation: using existing named volumes (compose up without -v)."
+docker volume inspect lab_lab-pg-data >/dev/null 2>&1 && echo "[demo] lab_lab-pg-data present" || echo "[demo] lab_lab-pg-data will be created on first up"
+docker volume inspect lab_lab-db >/dev/null 2>&1 && echo "[demo] lab_lab-db present (legacy sqlite volume)" || true
 
 echo "[demo] Starting lab (no volume wipe)…"
 docker compose -f docker-compose.yml up -d

@@ -85,7 +85,10 @@ if [[ -z "${TRUSTEDGE_DATABASE_URL:-}" ]]; then
   echo "[lab-firewall] REFUSING: TRUSTEDGE_DATABASE_URL is required (no silent SQLite fallback)" >&2
   exit 1
 fi
-echo "[lab-firewall] Using TRUSTEDGE_DATABASE_URL (PostgreSQL)"
+# Use environment-only TRUSTEDGE_DATABASE_URL (supported by trustedge.__main__).
+# Do NOT pass the database URL as a CLI flag on argv — that exposes credentials
+# in process listings.
+echo "[lab-firewall] Using TRUSTEDGE_DATABASE_URL from environment (PostgreSQL; not echoed)"
 # Wait briefly for Postgres after depends_on healthy (restart races).
 for i in $(seq 1 30); do
   if python - <<'PY'
@@ -106,7 +109,8 @@ try:
         c.execute(text("SELECT 1"))
     eng.dispose()
 except Exception as e:
-    print(e, file=sys.stderr)
+    # Avoid printing connection URLs that may embed credentials.
+    print(f"PostgreSQL not ready: {type(e).__name__}", file=sys.stderr)
     sys.exit(1)
 PY
   then
@@ -116,6 +120,5 @@ PY
   echo "[lab-firewall] waiting for PostgreSQL ($i/30)..."
   sleep 2
 done
-ARGS+=(--database-url "$TRUSTEDGE_DATABASE_URL")
 ARGS+=(--database "$DATABASE")
 exec python -m trustedge "${ARGS[@]}"

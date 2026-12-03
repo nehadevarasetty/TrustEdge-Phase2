@@ -305,6 +305,12 @@ class Storage:
     def event(self, **detail):
         self.db.execute("INSERT INTO events(detail) VALUES (?)", (json.dumps(detail),))
         self._prune_events()
+        # Lab SMTP notifications (MailHog). Never raise into detection path.
+        try:
+            from .notifications import notify_event
+            notify_event(**detail)
+        except Exception:
+            pass
 
     def _prune_events(self):
         total = self.db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
@@ -379,6 +385,12 @@ class Storage:
             params + [limit])
         return [dict(id=i, ip=address, timestamp=ts, **json.loads(detail))
                 for i, address, ts, detail in rows]
+
+    def window_classification_counts(self, ip):
+        """Cumulative normal/bad counts from retained windows (not streaks)."""
+        from trustedge.window_counts import count_from_rows
+        rows = self.windows(ip, WINDOWS_PER_DEVICE)
+        return count_from_rows(rows, physical=False)
 
     def record_enforcement(self, *, action, result, ip=None, desired_tier=None,
                            applied_tier=None, rule_id=None, counters=None,

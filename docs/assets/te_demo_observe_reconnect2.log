@@ -1,0 +1,381 @@
+RECONNECT2_START 2026-11-15 11:36:30 IST
+CapEff=CapEff: 0000000000000000
+table inet trustedge {
+	set quarantine_mac {
+		type ether_addr
+		counter
+		comment "Persistent TrustEdge MAC quarantine; removed only by a manual lift"
+	}
+}
+# Warning: table ip filter is managed by iptables-nft, do not touch!
+# Warning: table ip nat is managed by iptables-nft, do not touch!
+# Warning: table ip6 filter is managed by iptables-nft, do not touch!
+# Warning: table ip6 nat is managed by iptables-nft, do not touch!
+# Warning: XT target MASQUERADE not found
+# Warning: table ip mangle is managed by iptables-nft, do not touch!
+# Warning: table ip6 mangle is managed by iptables-nft, do not touch!
+		iifname "eth1" ether saddr @quarantine_mac counter packets 0 bytes 0 drop # handle 26
+NRestarts=0
+
+NRestarts=0
+--- poll 1 11:36:31 ---
+SNAP 11:36:32 trust 0.48 tier CAUTIOUS normal 0 anomaly 2 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 23528, 'last_seq': 23527, 'watermark_seq': 23520} enf False status running
+WIN 742 COMPLETE scored pkts 3059 score 1.0 2026-11-15 11:35:00
+WIN 736 COMPLETE scored pkts 1449 score 1.0 2026-11-15 11:34:00
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 DELAY 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 2 11:37:17 ---
+SNAP 11:37:18 trust 0.384 tier QUARANTINE normal 0 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 26987, 'last_seq': 26986, 'watermark_seq': 26976} enf False status running
+WIN 748 COMPLETE scored pkts 3045 score 1.0 2026-11-15 11:36:00
+WIN 742 COMPLETE scored pkts 3059 score 1.0 2026-11-15 11:35:00
+WIN 736 COMPLETE scored pkts 1449 score 1.0 2026-11-15 11:34:00
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d STALE 
+--- poll 3 11:38:03 ---
+SNAP 11:38:04 trust 0.384 tier QUARANTINE normal 0 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 44383, 'last_seq': 44382, 'watermark_seq': 44352} enf False status running
+WIN 748 COMPLETE scored pkts 3045 score 1.0 2026-11-15 11:36:00
+WIN 742 COMPLETE scored pkts 3059 score 1.0 2026-11-15 11:35:00
+WIN 736 COMPLETE scored pkts 1449 score 1.0 2026-11-15 11:34:00
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d DELAY 
+--- poll 4 11:38:49 ---
+SNAP 11:38:50 trust 0.1 tier QUARANTINE normal 0 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 44512, 'last_seq': 44511, 'watermark_seq': 44480} enf False status running
+WIN 754 COMPLETE scored pkts 5348 score 1.0 2026-11-15 11:37:00
+WIN 748 COMPLETE scored pkts 3045 score 1.0 2026-11-15 11:36:00
+WIN 742 COMPLETE scored pkts 3059 score 1.0 2026-11-15 11:35:00
+WIN 736 COMPLETE scored pkts 1449 score 1.0 2026-11-15 11:34:00
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 5 11:39:35 ---
+SNAP 11:39:36 trust 0.46 tier QUARANTINE normal 1 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 44665, 'last_seq': 44664, 'watermark_seq': 44640} enf False status running
+WIN 760 COMPLETE scored pkts 43 score 0.0 2026-11-15 11:38:00
+WIN 754 COMPLETE scored pkts 5348 score 1.0 2026-11-15 11:37:00
+WIN 748 COMPLETE scored pkts 3045 score 1.0 2026-11-15 11:36:00
+WIN 742 COMPLETE scored pkts 3059 score 1.0 2026-11-15 11:35:00
+WIN 736 COMPLETE scored pkts 1449 score 1.0 2026-11-15 11:34:00
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 6 11:40:21 ---
+SNAP 11:40:22 trust 0.676 tier QUARANTINE normal 2 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 49827, 'last_seq': 49826, 'watermark_seq': 49824} enf False status running
+WIN 766 COMPLETE scored pkts 116 score 0.0 2026-11-15 11:39:00
+WIN 760 COMPLETE scored pkts 43 score 0.0 2026-11-15 11:38:00
+WIN 754 COMPLETE scored pkts 5348 score 1.0 2026-11-15 11:37:00
+WIN 748 COMPLETE scored pkts 3045 score 1.0 2026-11-15 11:36:00
+WIN 742 COMPLETE scored pkts 3059 score 1.0 2026-11-15 11:35:00
+WIN 736 COMPLETE scored pkts 1449 score 1.0 2026-11-15 11:34:00
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d DELAY 
+--- poll 7 11:41:07 ---
+SNAP 11:41:08 trust 0.8056 tier QUARANTINE normal 3 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 53733, 'last_seq': 53732, 'watermark_seq': 53728} enf False status running
+WIN 772 COMPLETE scored pkts 2256 score 0.0829 2026-11-15 11:40:00
+WIN 766 COMPLETE scored pkts 116 score 0.0 2026-11-15 11:39:00
+WIN 760 COMPLETE scored pkts 43 score 0.0 2026-11-15 11:38:00
+WIN 754 COMPLETE scored pkts 5348 score 1.0 2026-11-15 11:37:00
+WIN 748 COMPLETE scored pkts 3045 score 1.0 2026-11-15 11:36:00
+WIN 742 COMPLETE scored pkts 3059 score 1.0 2026-11-15 11:35:00
+WIN 736 COMPLETE scored pkts 1449 score 1.0 2026-11-15 11:34:00
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 8 11:41:53 ---
+SNAP 11:41:54 trust 0.8056 tier QUARANTINE normal 3 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 54873, 'last_seq': 54872, 'watermark_seq': 54848} enf False status running
+WIN 772 COMPLETE scored pkts 2256 score 0.0829 2026-11-15 11:40:00
+WIN 766 COMPLETE scored pkts 116 score 0.0 2026-11-15 11:39:00
+WIN 760 COMPLETE scored pkts 43 score 0.0 2026-11-15 11:38:00
+WIN 754 COMPLETE scored pkts 5348 score 1.0 2026-11-15 11:37:00
+WIN 748 COMPLETE scored pkts 3045 score 1.0 2026-11-15 11:36:00
+WIN 742 COMPLETE scored pkts 3059 score 1.0 2026-11-15 11:35:00
+WIN 736 COMPLETE scored pkts 1449 score 1.0 2026-11-15 11:34:00
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 DELAY 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 9 11:42:39 ---
+SNAP 11:42:40 trust 0.8834 tier QUARANTINE normal 4 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 55029, 'last_seq': 55028, 'watermark_seq': 55008} enf False status running
+WIN 778 COMPLETE scored pkts 644 score 0.385 2026-11-15 11:41:00
+WIN 772 COMPLETE scored pkts 2256 score 0.0829 2026-11-15 11:40:00
+WIN 766 COMPLETE scored pkts 116 score 0.0 2026-11-15 11:39:00
+WIN 760 COMPLETE scored pkts 43 score 0.0 2026-11-15 11:38:00
+WIN 754 COMPLETE scored pkts 5348 score 1.0 2026-11-15 11:37:00
+WIN 748 COMPLETE scored pkts 3045 score 1.0 2026-11-15 11:36:00
+WIN 742 COMPLETE scored pkts 3059 score 1.0 2026-11-15 11:35:00
+WIN 736 COMPLETE scored pkts 1449 score 1.0 2026-11-15 11:34:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 10 11:43:25 ---
+SNAP 11:43:26 trust 0.93 tier QUARANTINE normal 5 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 55127, 'last_seq': 55126, 'watermark_seq': 55104} enf False status running
+WIN 782 COMPLETE scored pkts 63 score 0.0 2026-11-15 11:42:00
+WIN 778 COMPLETE scored pkts 644 score 0.385 2026-11-15 11:41:00
+WIN 772 COMPLETE scored pkts 2256 score 0.0829 2026-11-15 11:40:00
+WIN 766 COMPLETE scored pkts 116 score 0.0 2026-11-15 11:39:00
+WIN 760 COMPLETE scored pkts 43 score 0.0 2026-11-15 11:38:00
+WIN 754 COMPLETE scored pkts 5348 score 1.0 2026-11-15 11:37:00
+WIN 748 COMPLETE scored pkts 3045 score 1.0 2026-11-15 11:36:00
+WIN 742 COMPLETE scored pkts 3059 score 1.0 2026-11-15 11:35:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 11 11:44:11 ---
+SNAP 11:44:12 trust 0.958 tier QUARANTINE normal 6 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 55298, 'last_seq': 55297, 'watermark_seq': 55296} enf False status running
+WIN 790 COMPLETE scored pkts 34 score 0.3608 2026-11-15 11:43:00
+WIN 782 COMPLETE scored pkts 63 score 0.0 2026-11-15 11:42:00
+WIN 778 COMPLETE scored pkts 644 score 0.385 2026-11-15 11:41:00
+WIN 772 COMPLETE scored pkts 2256 score 0.0829 2026-11-15 11:40:00
+WIN 766 COMPLETE scored pkts 116 score 0.0 2026-11-15 11:39:00
+WIN 760 COMPLETE scored pkts 43 score 0.0 2026-11-15 11:38:00
+WIN 754 COMPLETE scored pkts 5348 score 1.0 2026-11-15 11:37:00
+WIN 748 COMPLETE scored pkts 3045 score 1.0 2026-11-15 11:36:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 12 11:44:57 ---
+SNAP 11:44:58 trust 0.958 tier QUARANTINE normal 6 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 55421, 'last_seq': 55420, 'watermark_seq': 55392} enf False status running
+WIN 790 COMPLETE scored pkts 34 score 0.3608 2026-11-15 11:43:00
+WIN 782 COMPLETE scored pkts 63 score 0.0 2026-11-15 11:42:00
+WIN 778 COMPLETE scored pkts 644 score 0.385 2026-11-15 11:41:00
+WIN 772 COMPLETE scored pkts 2256 score 0.0829 2026-11-15 11:40:00
+WIN 766 COMPLETE scored pkts 116 score 0.0 2026-11-15 11:39:00
+WIN 760 COMPLETE scored pkts 43 score 0.0 2026-11-15 11:38:00
+WIN 754 COMPLETE scored pkts 5348 score 1.0 2026-11-15 11:37:00
+WIN 748 COMPLETE scored pkts 3045 score 1.0 2026-11-15 11:36:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 13 11:45:43 ---
+SNAP 11:45:44 trust 0.9748 tier QUARANTINE normal 7 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 55895, 'last_seq': 55894, 'watermark_seq': 55872} enf False status running
+WIN 796 COMPLETE scored pkts 54 score 0.1423 2026-11-15 11:44:00
+WIN 790 COMPLETE scored pkts 34 score 0.3608 2026-11-15 11:43:00
+WIN 782 COMPLETE scored pkts 63 score 0.0 2026-11-15 11:42:00
+WIN 778 COMPLETE scored pkts 644 score 0.385 2026-11-15 11:41:00
+WIN 772 COMPLETE scored pkts 2256 score 0.0829 2026-11-15 11:40:00
+WIN 766 COMPLETE scored pkts 116 score 0.0 2026-11-15 11:39:00
+WIN 760 COMPLETE scored pkts 43 score 0.0 2026-11-15 11:38:00
+WIN 754 COMPLETE scored pkts 5348 score 1.0 2026-11-15 11:37:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 14 11:46:29 ---
+SNAP 11:46:30 trust 0.9849 tier QUARANTINE normal 8 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 56055, 'last_seq': 56054, 'watermark_seq': 56032} enf False status running
+WIN 802 COMPLETE scored pkts 226 score 0.0566 2026-11-15 11:45:00
+WIN 796 COMPLETE scored pkts 54 score 0.1423 2026-11-15 11:44:00
+WIN 790 COMPLETE scored pkts 34 score 0.3608 2026-11-15 11:43:00
+WIN 782 COMPLETE scored pkts 63 score 0.0 2026-11-15 11:42:00
+WIN 778 COMPLETE scored pkts 644 score 0.385 2026-11-15 11:41:00
+WIN 772 COMPLETE scored pkts 2256 score 0.0829 2026-11-15 11:40:00
+WIN 766 COMPLETE scored pkts 116 score 0.0 2026-11-15 11:39:00
+WIN 760 COMPLETE scored pkts 43 score 0.0 2026-11-15 11:38:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 15 11:47:15 ---
+SNAP 11:47:16 trust 0.9909 tier QUARANTINE normal 9 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 56140, 'last_seq': 56139, 'watermark_seq': 56128} enf False status running
+WIN 808 COMPLETE scored pkts 32 score 0.1248 2026-11-15 11:46:00
+WIN 802 COMPLETE scored pkts 226 score 0.0566 2026-11-15 11:45:00
+WIN 796 COMPLETE scored pkts 54 score 0.1423 2026-11-15 11:44:00
+WIN 790 COMPLETE scored pkts 34 score 0.3608 2026-11-15 11:43:00
+WIN 782 COMPLETE scored pkts 63 score 0.0 2026-11-15 11:42:00
+WIN 778 COMPLETE scored pkts 644 score 0.385 2026-11-15 11:41:00
+WIN 772 COMPLETE scored pkts 2256 score 0.0829 2026-11-15 11:40:00
+WIN 766 COMPLETE scored pkts 116 score 0.0 2026-11-15 11:39:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d DELAY 
+--- poll 16 11:48:01 ---
+SNAP 11:48:02 trust 0.9945 tier QUARANTINE normal 10 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 56300, 'last_seq': 56299, 'watermark_seq': 56288} enf False status running
+WIN 810 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:47:00
+WIN 808 COMPLETE scored pkts 32 score 0.1248 2026-11-15 11:46:00
+WIN 802 COMPLETE scored pkts 226 score 0.0566 2026-11-15 11:45:00
+WIN 796 COMPLETE scored pkts 54 score 0.1423 2026-11-15 11:44:00
+WIN 790 COMPLETE scored pkts 34 score 0.3608 2026-11-15 11:43:00
+WIN 782 COMPLETE scored pkts 63 score 0.0 2026-11-15 11:42:00
+WIN 778 COMPLETE scored pkts 644 score 0.385 2026-11-15 11:41:00
+WIN 772 COMPLETE scored pkts 2256 score 0.0829 2026-11-15 11:40:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 STALE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 17 11:48:47 ---
+SNAP 11:48:48 trust 0.9945 tier QUARANTINE normal 10 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 56396, 'last_seq': 56395, 'watermark_seq': 56384} enf False status running
+WIN 810 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:47:00
+WIN 808 COMPLETE scored pkts 32 score 0.1248 2026-11-15 11:46:00
+WIN 802 COMPLETE scored pkts 226 score 0.0566 2026-11-15 11:45:00
+WIN 796 COMPLETE scored pkts 54 score 0.1423 2026-11-15 11:44:00
+WIN 790 COMPLETE scored pkts 34 score 0.3608 2026-11-15 11:43:00
+WIN 782 COMPLETE scored pkts 63 score 0.0 2026-11-15 11:42:00
+WIN 778 COMPLETE scored pkts 644 score 0.385 2026-11-15 11:41:00
+WIN 772 COMPLETE scored pkts 2256 score 0.0829 2026-11-15 11:40:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 18 11:49:33 ---
+SNAP 11:49:34 trust 0.8507 tier QUARANTINE normal 0 anomaly 1 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 56534, 'last_seq': 56533, 'watermark_seq': 56512} enf False status running
+WIN 820 COMPLETE scored pkts 22 score 0.7245 2026-11-15 11:48:00
+WIN 810 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:47:00
+WIN 808 COMPLETE scored pkts 32 score 0.1248 2026-11-15 11:46:00
+WIN 802 COMPLETE scored pkts 226 score 0.0566 2026-11-15 11:45:00
+WIN 796 COMPLETE scored pkts 54 score 0.1423 2026-11-15 11:44:00
+WIN 790 COMPLETE scored pkts 34 score 0.3608 2026-11-15 11:43:00
+WIN 782 COMPLETE scored pkts 63 score 0.0 2026-11-15 11:42:00
+WIN 778 COMPLETE scored pkts 644 score 0.385 2026-11-15 11:41:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d STALE 
+--- poll 19 11:50:19 ---
+SNAP 11:50:19 trust 0.9104 tier QUARANTINE normal 1 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 56695, 'last_seq': 56694, 'watermark_seq': 56672} enf False status running
+WIN 826 COMPLETE scored pkts 48 score 0.0 2026-11-15 11:49:00
+WIN 820 COMPLETE scored pkts 22 score 0.7245 2026-11-15 11:48:00
+WIN 810 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:47:00
+WIN 808 COMPLETE scored pkts 32 score 0.1248 2026-11-15 11:46:00
+WIN 802 COMPLETE scored pkts 226 score 0.0566 2026-11-15 11:45:00
+WIN 796 COMPLETE scored pkts 54 score 0.1423 2026-11-15 11:44:00
+WIN 790 COMPLETE scored pkts 34 score 0.3608 2026-11-15 11:43:00
+WIN 782 COMPLETE scored pkts 63 score 0.0 2026-11-15 11:42:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 20 11:51:04 ---
+SNAP 11:51:05 trust 0.9104 tier QUARANTINE normal 1 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 56788, 'last_seq': 56787, 'watermark_seq': 56768} enf False status running
+WIN 826 COMPLETE scored pkts 48 score 0.0 2026-11-15 11:49:00
+WIN 820 COMPLETE scored pkts 22 score 0.7245 2026-11-15 11:48:00
+WIN 810 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:47:00
+WIN 808 COMPLETE scored pkts 32 score 0.1248 2026-11-15 11:46:00
+WIN 802 COMPLETE scored pkts 226 score 0.0566 2026-11-15 11:45:00
+WIN 796 COMPLETE scored pkts 54 score 0.1423 2026-11-15 11:44:00
+WIN 790 COMPLETE scored pkts 34 score 0.3608 2026-11-15 11:43:00
+WIN 782 COMPLETE scored pkts 63 score 0.0 2026-11-15 11:42:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 STALE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d STALE 
+--- poll 21 11:51:50 ---
+SNAP 11:51:52 trust 0.9462 tier QUARANTINE normal 2 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 56922, 'last_seq': 56921, 'watermark_seq': 56896} enf False status running
+WIN 832 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:50:00
+WIN 826 COMPLETE scored pkts 48 score 0.0 2026-11-15 11:49:00
+WIN 820 COMPLETE scored pkts 22 score 0.7245 2026-11-15 11:48:00
+WIN 810 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:47:00
+WIN 808 COMPLETE scored pkts 32 score 0.1248 2026-11-15 11:46:00
+WIN 802 COMPLETE scored pkts 226 score 0.0566 2026-11-15 11:45:00
+WIN 796 COMPLETE scored pkts 54 score 0.1423 2026-11-15 11:44:00
+WIN 790 COMPLETE scored pkts 34 score 0.3608 2026-11-15 11:43:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 22 11:52:38 ---
+SNAP 11:52:38 trust 0.9677 tier QUARANTINE normal 3 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 57047, 'last_seq': 57046, 'watermark_seq': 57024} enf False status running
+WIN 838 COMPLETE scored pkts 57 score 0.0 2026-11-15 11:51:00
+WIN 832 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:50:00
+WIN 826 COMPLETE scored pkts 48 score 0.0 2026-11-15 11:49:00
+WIN 820 COMPLETE scored pkts 22 score 0.7245 2026-11-15 11:48:00
+WIN 810 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:47:00
+WIN 808 COMPLETE scored pkts 32 score 0.1248 2026-11-15 11:46:00
+WIN 802 COMPLETE scored pkts 226 score 0.0566 2026-11-15 11:45:00
+WIN 796 COMPLETE scored pkts 54 score 0.1423 2026-11-15 11:44:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 23 11:53:23 ---
+SNAP 11:53:24 trust 0.7742 tier QUARANTINE normal 0 anomaly 1 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 57127, 'last_seq': 57126, 'watermark_seq': 57120} enf False status running
+WIN 844 COMPLETE scored pkts 13 score 1.0 2026-11-15 11:52:00
+WIN 838 COMPLETE scored pkts 57 score 0.0 2026-11-15 11:51:00
+WIN 832 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:50:00
+WIN 826 COMPLETE scored pkts 48 score 0.0 2026-11-15 11:49:00
+WIN 820 COMPLETE scored pkts 22 score 0.7245 2026-11-15 11:48:00
+WIN 810 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:47:00
+WIN 808 COMPLETE scored pkts 32 score 0.1248 2026-11-15 11:46:00
+WIN 802 COMPLETE scored pkts 226 score 0.0566 2026-11-15 11:45:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 24 11:54:09 ---
+SNAP 11:54:12 trust 0.8645 tier QUARANTINE normal 1 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 57364, 'last_seq': 57363, 'watermark_seq': 57344} enf False status running
+WIN 850 COMPLETE scored pkts 64 score 0.1687 2026-11-15 11:53:00
+WIN 844 COMPLETE scored pkts 13 score 1.0 2026-11-15 11:52:00
+WIN 838 COMPLETE scored pkts 57 score 0.0 2026-11-15 11:51:00
+WIN 832 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:50:00
+WIN 826 COMPLETE scored pkts 48 score 0.0 2026-11-15 11:49:00
+WIN 820 COMPLETE scored pkts 22 score 0.7245 2026-11-15 11:48:00
+WIN 810 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:47:00
+WIN 808 COMPLETE scored pkts 32 score 0.1248 2026-11-15 11:46:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 25 11:54:57 ---
+SNAP 11:54:58 trust 0.8645 tier QUARANTINE normal 1 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 57450, 'last_seq': 57449, 'watermark_seq': 57440} enf False status running
+WIN 850 COMPLETE scored pkts 64 score 0.1687 2026-11-15 11:53:00
+WIN 844 COMPLETE scored pkts 13 score 1.0 2026-11-15 11:52:00
+WIN 838 COMPLETE scored pkts 57 score 0.0 2026-11-15 11:51:00
+WIN 832 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:50:00
+WIN 826 COMPLETE scored pkts 48 score 0.0 2026-11-15 11:49:00
+WIN 820 COMPLETE scored pkts 22 score 0.7245 2026-11-15 11:48:00
+WIN 810 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:47:00
+WIN 808 COMPLETE scored pkts 32 score 0.1248 2026-11-15 11:46:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 REACHABLE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 26 11:55:43 ---
+SNAP 11:55:44 trust 0.9187 tier QUARANTINE normal 2 anomaly 0 reason scored bv 50 incomplete 0 seq {'expected_next_seq': 57704, 'last_seq': 57703, 'watermark_seq': 57696} enf False status running
+WIN 856 COMPLETE scored pkts 45 score 0.0 2026-11-15 11:54:00
+WIN 850 COMPLETE scored pkts 64 score 0.1687 2026-11-15 11:53:00
+WIN 844 COMPLETE scored pkts 13 score 1.0 2026-11-15 11:52:00
+WIN 838 COMPLETE scored pkts 57 score 0.0 2026-11-15 11:51:00
+WIN 832 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:50:00
+WIN 826 COMPLETE scored pkts 48 score 0.0 2026-11-15 11:49:00
+WIN 820 COMPLETE scored pkts 22 score 0.7245 2026-11-15 11:48:00
+WIN 810 COMPLETE scored pkts 52 score 0.0 2026-11-15 11:47:00
+LAPTOP_NEIGH 192.168.10.79 dev eth1 lladdr 84:2a:fd:92:ae:91 STALE 
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+RECONNECT2_END 2026-11-15 11:56:29 IST
+SQLITE {'mac': '84:2a:fd:92:ae:91', 'last_ip': '192.168.10.79', 'lifecycle': 'TRUST_EVALUATED', 'baseline_count': 50, 'learning': 0, 'model_ready': 1, 'trust': 0.9512, 'desired_tier': 'QUARANTINE', 'anomaly_streak': 0, 'normal_streak': 3, 'enforcement_available': 0, 'last_window_reason': 'scored'}
+JSON {'mac': '84:2a:fd:92:ae:91', 'last_seen_ip': '192.168.10.79', 'lifecycle': 'TRUST_EVALUATED', 'baseline_progress': 50, 'model_ready': True, 'trust': 0.9512, 'desired_tier': 'QUARANTINE', 'normal_streak': 3, 'anomaly_streak': 0, 'enforcement_available': False, 'learning': False, 'last_window_reason': 'scored'}
+MATCH True True True True
+BV 50
+NEW_WINS_TODAY
+{'id': 736, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 1449, 'score': 1.0, 'window_start': 1794722640.0}
+{'id': 742, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 3059, 'score': 1.0, 'window_start': 1794722700.0}
+{'id': 748, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 3045, 'score': 1.0, 'window_start': 1794722760.0}
+{'id': 754, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 5348, 'score': 1.0, 'window_start': 1794722820.0}
+{'id': 760, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 43, 'score': 0.0, 'window_start': 1794722880.0}
+{'id': 766, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 116, 'score': 0.0, 'window_start': 1794722940.0}
+{'id': 772, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 2256, 'score': 0.0829, 'window_start': 1794723000.0}
+{'id': 778, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 644, 'score': 0.385, 'window_start': 1794723060.0}
+{'id': 782, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 63, 'score': 0.0, 'window_start': 1794723120.0}
+{'id': 790, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 34, 'score': 0.3608, 'window_start': 1794723180.0}
+{'id': 796, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 54, 'score': 0.1423, 'window_start': 1794723240.0}
+{'id': 802, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 226, 'score': 0.0566, 'window_start': 1794723300.0}
+{'id': 808, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 32, 'score': 0.1248, 'window_start': 1794723360.0}
+{'id': 810, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 52, 'score': 0.0, 'window_start': 1794723420.0}
+{'id': 820, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 22, 'score': 0.7245, 'window_start': 1794723480.0}
+{'id': 826, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 48, 'score': 0.0, 'window_start': 1794723540.0}
+{'id': 832, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 52, 'score': 0.0, 'window_start': 1794723600.0}
+{'id': 838, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 57, 'score': 0.0, 'window_start': 1794723660.0}
+{'id': 844, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 13, 'score': 1.0, 'window_start': 1794723720.0}
+{'id': 850, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 64, 'score': 0.1687, 'window_start': 1794723780.0}
+{'id': 856, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 45, 'score': 0.0, 'window_start': 1794723840.0}
+{'id': 862, 'state': 'COMPLETE', 'reason': 'scored', 'packet_count': 87, 'score': 0.2115, 'window_start': 1794723900.0}
+active
+active
+NRestarts=0
+
+NRestarts=0
+CapEff=CapEff: 0000000000000000
+table inet trustedge {
+	set quarantine_mac {
+		type ether_addr
+		counter
+		comment "Persistent TrustEdge MAC quarantine; removed only by a manual lift"
+	}
+}
+		iifname "eth1" ether saddr @quarantine_mac counter packets 0 bytes 0 drop # handle 26
+# Warning: table ip filter is managed by iptables-nft, do not touch!
+# Warning: table ip nat is managed by iptables-nft, do not touch!
+# Warning: table ip6 filter is managed by iptables-nft, do not touch!
+# Warning: table ip6 nat is managed by iptables-nft, do not touch!
+# Warning: XT target MASQUERADE not found
+# Warning: table ip mangle is managed by iptables-nft, do not touch!
+# Warning: table ip6 mangle is managed by iptables-nft, do not touch!

@@ -50,19 +50,29 @@ def evaluate(device, score, hard, ae_suppressed=False, threshold=.7):
             if anomaly >= DOWNGRADE_WINDOWS:
                 device['desired_tier'] = 'CAUTIOUS' if current == 'TRUSTED' else 'QUARANTINE'
                 anomaly = 0
-        else:
+        elif score < .50:
             anomaly, normal = 0, normal + 1
+        # Mid-band (0.50 ≤ score < threshold): freeze both streaks — do not erase
+        # clean-window progress on a non-anomalous elevated score.
     elif RANK[target] > RANK[current]:
         # Intentional security correction: QUARANTINE never recovers via windows (operator release only).
         if current == 'QUARANTINE':
-            anomaly, normal = (anomaly + 1, 0) if score >= threshold else (0, normal + 1)
-        else:
-            normal, anomaly = (normal + 1, 0) if score < .50 else (0, anomaly + 1)
+            if score >= threshold:
+                anomaly, normal = anomaly + 1, 0
+            elif score < .50:
+                anomaly, normal = 0, normal + 1
+        elif score < .50:
+            normal, anomaly = normal + 1, 0
             if normal >= UPGRADE_WINDOWS:
                 device['desired_tier'], normal = target, 0
+        elif score >= threshold:
+            # True anomaly while climbing — reset upgrade progress, show bad streak.
+            anomaly, normal = anomaly + 1, 0
+        # else mid-band: freeze (keep normal_streak so overview does not drop 4–5 → 0)
     elif score >= threshold:
         anomaly, normal = anomaly + 1, 0
-    else:
+    elif score < .50:
         anomaly, normal = 0, normal + 1
+    # else mid-band at current tier: freeze streaks
     device.update(anomaly_streak=anomaly, normal_streak=normal, candidate=target,
                   streak=anomaly if score >= threshold else normal)

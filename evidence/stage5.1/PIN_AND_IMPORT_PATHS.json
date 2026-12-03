@@ -1,0 +1,54 @@
+{
+  "manifest_ok": true,
+  "required": {
+    "trustedge/detection.py": {
+      "expected": "01fa5d2fb926d16445ff970af44bf8ddb84c883e85cd566f8e0a26a25edee720",
+      "actual": "01fa5d2fb926d16445ff970af44bf8ddb84c883e85cd566f8e0a26a25edee720",
+      "match": true
+    },
+    "trustedge/simulation.py": {
+      "expected": "41c82572add8d79e3ea2479891b2c190a1a9f375e81c9e90ed151851525b8fc4",
+      "actual": "41c82572add8d79e3ea2479891b2c190a1a9f375e81c9e90ed151851525b8fc4",
+      "match": true
+    },
+    "trustedge/trust.py": {
+      "expected": "dce7ee464a4725c108578e82ff40e55db109000fc39ef2151e6c5edccb75bbfa",
+      "actual": "dce7ee464a4725c108578e82ff40e55db109000fc39ef2151e6c5edccb75bbfa",
+      "match": true
+    },
+    "trustedge/features.py": {
+      "expected": "4a7a030f7b0d587a41bc5a3df0d3f8355c4364c5df3fa55020418ea59d7f8845",
+      "actual": "4a7a030f7b0d587a41bc5a3df0d3f8355c4364c5df3fa55020418ea59d7f8845",
+      "match": true
+    },
+    "trustedge/signatures.py": {
+      "expected": "05b94aee795c5f0c6cfc0a96a4ac3e1de20fe8caa7f38de4dbb31166de3b5a96",
+      "actual": "05b94aee795c5f0c6cfc0a96a4ac3e1de20fe8caa7f38de4dbb31166de3b5a96",
+      "match": true
+    },
+    "trustedge/service.py": {
+      "expected": "8849b0115491bf4d79b6057133ca1e0f975c5e3064980e14d1b1d64e3660277c",
+      "actual": "8849b0115491bf4d79b6057133ca1e0f975c5e3064980e14d1b1d64e3660277c",
+      "match": true
+    },
+    "trustedge/registry.py": {
+      "expected": "ab420ad788bd4f897db6cba0c0c3ea06fb30acd0b8cbcea28360260be84539b7",
+      "actual": "ab420ad788bd4f897db6cba0c0c3ea06fb30acd0b8cbcea28360260be84539b7",
+      "match": true
+    },
+    "trustedge/storage.py": {
+      "expected": "b708d6fe361fda780dc3884606f5d26feaaa10467b661e2e049ea7037bd2ef22",
+      "actual": "b708d6fe361fda780dc3884606f5d26feaaa10467b661e2e049ea7037bd2ef22",
+      "match": true
+    }
+  },
+  "imported_paths": {
+    "features": "/Users/nihaarikapv/cursor/trustedge-phase2-integration/artifacts/phase1-release-pin/trustedge/features.py",
+    "signatures": "/Users/nihaarikapv/cursor/trustedge-phase2-integration/artifacts/phase1-release-pin/trustedge/signatures.py",
+    "detection": "/Users/nihaarikapv/cursor/trustedge-phase2-integration/artifacts/phase1-release-pin/trustedge/detection.py",
+    "trust": "/Users/nihaarikapv/cursor/trustedge-phase2-integration/artifacts/phase1-release-pin/trustedge/trust.py"
+  },
+  "sklearn_version": "1.6.1",
+  "forbidden_host_phase2_detection": true,
+  "not_dirty_wt": true
+}

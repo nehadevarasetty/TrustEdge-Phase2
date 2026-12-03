@@ -1,0 +1,14 @@
+{
+  "source_volume": "c34385c3a5872ef933d8c988802e865c50435270fb9b3c2fbc8348af70123c7c",
+  "source_mount_destination": "/data",
+  "container": "trustedge-lab-wan-sink",
+  "container_state_at_backup": "exited",
+  "backup_dir": "/Users/nihaarikapv/cursor/trustedge-phase2-integration/lab/backups/wan-sink-anon-c34385c3a587-20261202T122418Z",
+  "files": [
+    {
+      "name": "telemetry.db",
+      "size_bytes": 7643136,
+      "sha256": "73bd3b0efa859a8a3f6c486ba4d56bb539edef6df8f58e356203818ee31b2af9"
+    }
+  ]
+}

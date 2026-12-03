@@ -77,6 +77,21 @@ class Phase1TierEnrollmentRecoveryTests(unittest.TestCase):
         evaluate(d, 1.0, False)
         self.assertEqual(d['desired_tier'], 'CAUTIOUS')
 
+    def test_mid_band_score_preserves_normal_streak_on_upgrade_path(self):
+        """Elevated but sub-threshold scores must not wipe 4–5 clean windows."""
+        d = new_device(IP, 'camera')
+        d.update(learning=False, desired_tier='CAUTIOUS', trust=0.82,
+                 anomaly_streak=0, normal_streak=5)
+        # Mid-band: above clean (<0.50) but below typical isolation threshold (0.7).
+        evaluate(d, 0.65, False, threshold=0.7)
+        self.assertEqual(d['normal_streak'], 5)
+        self.assertEqual(d['anomaly_streak'], 0)
+        self.assertEqual(d['desired_tier'], 'CAUTIOUS')
+        # True anomaly still resets normal and advances bad streak.
+        evaluate(d, 0.85, False, threshold=0.7)
+        self.assertEqual(d['normal_streak'], 0)
+        self.assertEqual(d['anomaly_streak'], 1)
+
     def test_quarantine_does_not_auto_recover_without_release(self):
         store = Storage(':memory:', 'simulation')
         try:

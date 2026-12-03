@@ -113,8 +113,13 @@ def ensure_seed_users(storage) -> list:
 
     Returns usernames that were created. Requires TRUSTEDGE_ADMIN_PASSWORD.
     Optional: TRUSTEDGE_OPERATOR_PASSWORD, TRUSTEDGE_VIEWER_PASSWORD.
+    Fail-soft on storage errors so a transient QueuePool blip cannot take down
+    public routes that call this helper.
     """
-    if storage.user_count():
+    try:
+        if storage.user_count():
+            return []
+    except Exception:
         return []
     admin_pw = os.environ.get('TRUSTEDGE_ADMIN_PASSWORD', '').strip()
     if not admin_pw:

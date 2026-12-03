@@ -263,7 +263,8 @@ class Gateway:
                 with self.storage.transaction():
                     features = extract(packets, seconds)
                     was_learning = bool(d.get('learning'))
-                    score, hard, suppressed, reason = self.detector.process(d, features, packets)
+                    score, hard, suppressed, reason = self.detector.process(
+                        d, features, packets, window_seconds=seconds)
                     if score is not None:
                         signatures = d.setdefault('signature_state', new_state())
                         threshold = signatures['threshold']
@@ -272,7 +273,10 @@ class Gateway:
                             bundle = self.detector.load(d)
                             observe(signatures, features, lambda vector: isolation_score(bundle, vector))
                         evaluate(d, score, hard, suppressed, threshold)
-                    if score is None and reason in ('learning','insufficient_packets'):
+                    # insufficient_packets / quarantined windows do not score — leave
+                    # anomaly/normal streaks intact so a brief sparse capture cannot
+                    # erase four-to-five clean windows on the overview (upgrade path).
+                    if score is None and reason == 'learning':
                         d.update(anomaly_streak=0, normal_streak=0, streak=0, candidate=None)
                     # Persist learning timestamps once; never rewrite completed baselines on refresh.
                     if reason == 'learning':

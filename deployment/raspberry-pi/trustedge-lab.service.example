@@ -1,0 +1,39 @@
+# Example systemd unit for the lab Compose stack on Raspberry Pi.
+# Live path: /etc/systemd/system/trustedge-lab.service
+#
+# ALWAYS include docker-compose.mailhog.yml so SMTP env, notify bind-mounts,
+# and MailHog come up on every boot / docker restart.
+#
+# Before replacing the live unit:
+#   sudo cp -a /etc/systemd/system/trustedge-lab.service \
+#     /etc/systemd/system/trustedge-lab.service.bak-$(date -u +%Y%m%dT%H%M%SZ)
+# After install:
+#   sudo systemctl daemon-reload
+#   # Do NOT restart the unit blindly — prefer scoped compose recreate (see
+#   # docs/MAILHOG_DEPLOYMENT_PREP.md approval package).
+
+[Unit]
+Description=TrustEdge lab Docker Compose stack (physical + MailHog overlays)
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/trustedge-p1-stage/lab
+# Base + physical Phase 1 mounts + MailHog (SMTP internal, UI 127.0.0.1:8025).
+ExecStart=/usr/bin/docker compose \
+  -f docker-compose.yml \
+  -f docker-compose.physical-phase1.yml \
+  -f docker-compose.mailhog.yml \
+  up -d
+ExecStop=/usr/bin/docker compose \
+  -f docker-compose.yml \
+  -f docker-compose.physical-phase1.yml \
+  -f docker-compose.mailhog.yml \
+  stop
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

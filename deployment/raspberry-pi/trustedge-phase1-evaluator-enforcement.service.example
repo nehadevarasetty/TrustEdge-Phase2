@@ -1,0 +1,28 @@
+# EXAMPLE ONLY — LIVE physical enforcement drop-in.
+# Do NOT install until:
+#   * mocked executor tests PASS
+#   * Docker/ns nft integration PASS (or equivalent on-Pi dry-run review)
+#   * operator explicitly authorizes CAP_NET_ADMIN + LIVE=1
+#   * allowlist is locked to 84:2a:fd:92:ae:91
+#
+# Install as:
+#   /etc/systemd/system/trustedge-phase1-evaluator.service.d/enforcement.conf
+# then: systemctl daemon-reload
+#
+# Default tree service remains observation-only without this drop-in.
+
+[Service]
+# Narrow capability: nft element add/delete in our table only needs NET_ADMIN.
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=true
+
+# Fail-closed defaults — operator must flip LIVE after activation file exists.
+Environment=TRUSTEDGE_PHYSICAL_ENFORCEMENT_ARMED=0
+Environment=TRUSTEDGE_PHYSICAL_ENFORCEMENT_LIVE=0
+Environment=TRUSTEDGE_PHYSICAL_ENFORCEMENT_ALLOWLIST_MACS=84:2a:fd:92:ae:91
+Environment=TRUSTEDGE_PHYSICAL_ENFORCEMENT_MAC_IP_BINDINGS=84:2a:fd:92:ae:91=192.168.10.79
+Environment=TRUSTEDGE_PHYSICAL_ENFORCEMENT_AUDIT=/var/lib/trustedge/physical-enforcement-audit.jsonl
+
+# Prefer EnvironmentFile for secrets-free toggles:
+# EnvironmentFile=-/etc/trustedge/physical-enforcement.env

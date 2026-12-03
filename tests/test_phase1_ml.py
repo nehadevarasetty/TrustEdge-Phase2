@@ -312,3 +312,41 @@ class ModelLifecycleTests(unittest.TestCase):
         b2 = self.g.detector.load(self.store.devices()[other])
         self.assertEqual(a2['identity'], a['identity'])
         self.assertEqual(b2['identity'], b['identity'])
+
+    def test_training_records_window_seconds_and_rejects_duration_mismatch(self):
+        self.train()
+        d = self.store.devices()[IP]
+        self.assertEqual(d['model_info'].get('window_seconds'), 60)
+        bundle = self.g.detector.load(d)
+        self.assertEqual(bundle.get('window_seconds'), 60)
+        # Active 5s scoring must not silently use a 60s-trained model.
+        with self.assertRaises(detection.DetectionError) as ctx:
+            self.g.window(IP, fixture(IP), 5)
+        self.assertIn('cannot score 5s', str(ctx.exception))
+        self.assertIn('trained at 60s', str(ctx.exception))
+        # Matching duration continues to score.
+        self.g.window(IP, fixture(IP), 60)
+        self.assertIsNotNone(self.store.windows(IP, 1)[0].get('score'))
+
+    def test_model_without_window_seconds_metadata_requires_rebaseline(self):
+        self.train()
+        d = self.store.devices()[IP]
+        bundle = self.g.detector.load(d)
+        bundle.pop('window_seconds', None)
+        with self.store.transaction():
+            self.g.detector.save(d, bundle)
+        # Restart prepare treats unverified metadata as not scoreable.
+        restarted = Gateway(self.store, SimulationPolicy())
+        d2 = self.store.devices()[IP]
+        self.assertTrue(d2['learning'])
+        self.assertIsNone(self.store.model(IP))
+        self.assertIsNone(d2.get('model_info'))
+        # Fresh 5s training records metadata and can score at 5s only.
+        for _ in range(50):
+            restarted.window(IP, fixture(IP), 5)
+        d3 = self.store.devices()[IP]
+        self.assertFalse(d3['learning'])
+        self.assertEqual(d3['model_info'].get('window_seconds'), 5)
+        restarted.window(IP, fixture(IP), 5)
+        with self.assertRaises(detection.DetectionError):
+            restarted.window(IP, fixture(IP), 60)

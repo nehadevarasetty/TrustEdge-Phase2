@@ -1,0 +1,47 @@
+{
+  "when": "2026-11-23T08:59:00Z",
+  "dashboard": "http://192.168.31.19:5001/phase1",
+  "pi_static": {
+    "phase1.html": "dc3a20af2418458455bd2096d8e9d2469dcfba869a20360b66d683108ca0070f",
+    "trust_timeline.js": "8b2ae51d9a4732186fe1d919ff4977e4d265e238c0a7b3100a0a3fca315e6145",
+    "note": "Pre-merge; canonical phase1=c56aadc1… timeline=7ee4225e…"
+  },
+  "js_probe": {
+    "fetchHasFinally": false,
+    "ttHasRunAfter": false,
+    "anomalyLoadingStuck": true
+  },
+  "scenario1_rapid_mode_switch": {
+    "result": "FAIL",
+    "uiSnippet": "Loading anomaly events...",
+    "loading": true,
+    "mode_after": "physical_observation",
+    "gen": 45
+  },
+  "scenario2_timeline_first_paint": {
+    "result": "FAIL",
+    "canvasBitmap": {"w": 300, "h": 150},
+    "clientBox": {"w": 589, "h": 422},
+    "hasChart": false,
+    "hasRunAfter": false
+  },
+  "scenario3_nav_away_back": {
+    "result": "FAIL",
+    "canvasBitmap": {"w": 300, "h": 150},
+    "hasChart": false,
+    "chartInstances": 1,
+    "note": "No duplicate Chart instances observed; first paint still failed"
+  },
+  "scenario8_isolation": {
+    "result": "PARTIAL",
+    "mode_banner_physical_ok": true,
+    "enforcement_unavailable_banner": true,
+    "anomaly_ui_blocked_by_loading": true
+  },
+  "evaluator": {
+    "MainPID": 1302,
+    "ActiveEnterTimestamp": "Fri 2026-11-20 22:54:17 IST",
+    "live_enabled": false,
+    "desired_quarantine_macs": []
+  }
+}

@@ -1,0 +1,254 @@
+{
+  "commit_expected": "19ff1dd1398693f7bed18a7304de77abb903561a",
+  "work_dir": "/var/folders/0j/81f83fk94n5gvy9l9ys5f0b40000gn/T/te-pg-audit-bmgmfci1",
+  "pg_test": "127.0.0.1:5432/trustedge_test",
+  "pg_mig": "127.0.0.1:5432/trustedge_mig_audit",
+  "source_note": "No local copy of the live Pi/lab schema-v3 SQLite was available for this read-only audit (Pi SSH not used). Built a disposable schema-v3-shaped fixture with the stated expected lab-scale counts for migration reconciliation.",
+  "source_stats": {
+    "path": "/var/folders/0j/81f83fk94n5gvy9l9ys5f0b40000gn/T/te-pg-audit-bmgmfci1/schema_v3_shaped_lab.sqlite",
+    "mode": "simulation",
+    "schema_version": "4",
+    "devices": 5,
+    "models": 5,
+    "windows": 1500,
+    "events": 10000,
+    "enforcement": 5,
+    "users": 0,
+    "device_mac": 5,
+    "storage_schema_version_constant": 4,
+    "file_sha256": "89a2318c76452be80e1d743f163f3dd96623b2b05604aa06985c6b5501238362",
+    "mtime_ns": 1794382216378697917
+  },
+  "fallback_probe": {
+    "cases": [
+      {
+        "name": "bad_url_open",
+        "ok": true,
+        "error_type": "OperationalError",
+        "error": "(psycopg.OperationalError) connection failed: connection to server at \"127.0.0.1\", port 1 failed: could not receive data from server: Connection refused\n(Background on this error at: https://sqlalche."
+      },
+      {
+        "name": "url_beats_sqlite_path",
+        "ok": true,
+        "note": "PgStorage attempted; no silent SQLite fallback",
+        "error_type": "OperationalError",
+        "error": "(psycopg.OperationalError) connection failed: connection to server at \"127.0.0.1\", port 1 failed: could not receive data from server: Connection refused\n(Background on this error at: https://sqlalche."
+      },
+      {
+        "name": "explicit_empty_url_forces_sqlite",
+        "ok": true,
+        "backend": "sqlite"
+      },
+      {
+        "name": "ping_failure_explicit",
+        "ok": true,
+        "health": {
+          "ok": false,
+          "backend": "postgresql",
+          "server_version": null,
+          "error": "(psycopg.OperationalError) connection failed: connection to server at \"127.0.0.1\", port 1 failed: could not receive data from server: Connection refused\n(Background on this error at: https://sqlalche.me/e/20/e3q8)"
+        }
+      }
+    ],
+    "ok": true
+  },
+  "persistence_roundtrip": {
+    "ok": true,
+    "mac_bound_ip": "10.9.9.2",
+    "counts": {
+      "devices": 1,
+      "models": 1,
+      "windows": 1,
+      "events": 3,
+      "users": 0,
+      "enforcement": 1
+    },
+    "trust_history": 1,
+    "security_alerts": 1,
+    "device_trust": 0.77,
+    "previous_ips": [
+      "10.9.9.1"
+    ],
+    "counts_before_close": {
+      "devices": 1,
+      "models": 1,
+      "windows": 1,
+      "events": 3,
+      "users": 0,
+      "enforcement": 1
+    }
+  },
+  "migration": {
+    "source_before": {
+      "path": "/var/folders/0j/81f83fk94n5gvy9l9ys5f0b40000gn/T/te-pg-audit-bmgmfci1/schema_v3_shaped_lab.sqlite",
+      "mode": "simulation",
+      "schema_version": "4",
+      "devices": 5,
+      "models": 5,
+      "windows": 1500,
+      "events": 10000,
+      "enforcement": 5,
+      "users": 0,
+      "device_mac": 5
+    },
+    "source_after": {
+      "path": "/var/folders/0j/81f83fk94n5gvy9l9ys5f0b40000gn/T/te-pg-audit-bmgmfci1/schema_v3_shaped_lab.sqlite",
+      "mode": "simulation",
+      "schema_version": "4",
+      "devices": 5,
+      "models": 5,
+      "windows": 1500,
+      "events": 10000,
+      "enforcement": 5,
+      "users": 0,
+      "device_mac": 5
+    },
+    "source_unchanged": true,
+    "sha_before": "881dadb91b1878cb617a935f6f50ffe0a45e79b5fb6038890a6e78e26741532a",
+    "sha_after": "881dadb91b1878cb617a935f6f50ffe0a45e79b5fb6038890a6e78e26741532a",
+    "dry_run": {
+      "ok": true,
+      "imported": {},
+      "message": "dry-run: snapshot and source counts only; no PostgreSQL writes"
+    },
+    "full_import": {
+      "dry_run": false,
+      "source": {
+        "path": "/var/folders/0j/81f83fk94n5gvy9l9ys5f0b40000gn/T/te-sqlite-mig-b9j216j2/source-snapshot.sqlite",
+        "mode": "simulation",
+        "schema_version": "4",
+        "devices": 5,
+        "models": 5,
+        "windows": 1500,
+        "events": 10000,
+        "enforcement": 5,
+        "users": 0,
+        "device_mac": 5
+      },
+      "snapshot": "/var/folders/0j/81f83fk94n5gvy9l9ys5f0b40000gn/T/te-sqlite-mig-b9j216j2/source-snapshot.sqlite",
+      "imported": {
+        "devices": 5,
+        "models": 5,
+        "windows": 1000,
+        "events": 5000,
+        "users": 0,
+        "enforcement": 5
+      },
+      "errors": [],
+      "warnings": [
+        "count mismatches present; review before cutover"
+      ],
+      "ok": false,
+      "target_diagnostics": {
+        "schema_version": "pg-1",
+        "integrity": "ok"
+      },
+      "mismatches": [
+        {
+          "field": "windows",
+          "sqlite": 1500,
+          "postgresql": 1000
+        }
+      ]
+    },
+    "rerun": {
+      "ok": true,
+      "imported": {
+        "devices": 5,
+        "models": 5,
+        "windows": 1500,
+        "events": 10000,
+        "users": 0,
+        "enforcement": 10
+      },
+      "mismatches": [],
+      "errors": []
+    },
+    "conflict": {
+      "ok": false,
+      "errors": [
+        {
+          "stage": "device",
+          "ip": "172.20.0.10",
+          "error": "conflict at 172.20.0.10: sqlite device_id=laptop-1 pg=CONFLICT-ID"
+        }
+      ],
+      "aborted_safely": true
+    },
+    "pg_direct_counts": {
+      "devices": 5,
+      "models": 5,
+      "windows": 1500,
+      "events": 10000,
+      "device_mac": 5,
+      "enforcement": 10
+    },
+    "api_read_caps_on_source": {
+      "windows_via_windows_limit_10000": 1000,
+      "events_via_events_limit_10000": 5000,
+      "note": "Storage.windows caps at 1000; Storage.events caps at 5000 \u2014 migrate uses these APIs"
+    },
+    "reconciliation": {
+      "devices": {
+        "sqlite": 5,
+        "pg": 5,
+        "match": true
+      },
+      "models": {
+        "sqlite": 5,
+        "pg": 5,
+        "match": true
+      },
+      "windows": {
+        "sqlite": 1500,
+        "pg": 1500,
+        "match": true
+      },
+      "events": {
+        "sqlite": 10000,
+        "pg": 10000,
+        "match": true
+      },
+      "device_mac": {
+        "sqlite": 5,
+        "pg": 5,
+        "match": true
+      }
+    },
+    "mac_rows": [
+      {
+        "mac": "aa:bb:cc:10:00:01",
+        "ip": "172.20.0.10",
+        "device_id": "CONFLICT-ID"
+      },
+      {
+        "mac": "aa:bb:cc:10:00:02",
+        "ip": "172.20.0.11",
+        "device_id": "cam-1"
+      },
+      {
+        "mac": "aa:bb:cc:10:00:03",
+        "ip": "172.20.0.12",
+        "device_id": "therm-1"
+      },
+      {
+        "mac": "aa:bb:cc:10:00:04",
+        "ip": "172.20.0.13",
+        "device_id": "phone-1"
+      },
+      {
+        "mac": "aa:bb:cc:10:00:05",
+        "ip": "172.20.0.14",
+        "device_id": "printer-1"
+      }
+    ],
+    "trust_sample": {
+      "172.20.0.11": 0.72,
+      "172.20.0.12": 0.88,
+      "172.20.0.13": 0.65,
+      "172.20.0.14": 0.4,
+      "172.20.0.10": 0.91
+    }
+  },
+  "elapsed_seconds": 7.65
+}

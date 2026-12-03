@@ -37,6 +37,18 @@ def fixture(ip, attack=False, vary=False):
             for i in range(count)]
 
 
+def soft_anomaly_burst(ip, n=800):
+    """High-rate micro-burst fixture for soft (IF) anomalies — not a hard rule.
+
+    Same shape as the pipeline-parity burst: sized so IsolationForest reliably
+    scores ≥ ANOMALY_THRESHOLD after a clean vary=True baseline + stable normals.
+    Packets are synthetic only; never emitted on a NIC.
+    """
+    return [Packet(ip, '192.0.2.10', 20, 'tcp', 443, False,
+                   timestamp=i * 0.0002, sport=30000 + (i % 100), tcp_flags='PA')
+            for i in range(n)]
+
+
 def attack_fixture(ip, attack_type='syn_flood'):
     """Bounded lab-only attack windows that exercise Phase 1 hard rules / ML path.
 

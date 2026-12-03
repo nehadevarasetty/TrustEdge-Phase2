@@ -1,0 +1,18 @@
+=== INTEGRATION untracked/modified (commissioning-relevant) ===
+?? deployment/raspberry-pi/PHASE1_EXPORT_WIRE.md
+?? deployment/raspberry-pi/PHYSICAL_OBSERVATION_ATTACH.md
+?? deployment/raspberry-pi/docker-compose.physical-bridge.yml
+?? deployment/raspberry-pi/phase1-export.env.example
+?? deployment/raspberry-pi/trustedge-phase1-evaluator.service.example
+?? docs/TRUSTEDGE_STAGE_6_COMMISSIONING_READINESS.md
+?? docs/TRUSTEDGE_STAGE_6_FINAL_AUDIT_REPORT.md
+?? host_capture/
+?? physical_phase1/
+?? tests/test_host_capture_ipc.py
+?? tests/test_host_capture_tee.py
+?? tests/test_stage62_host_runtime_integration.py
+?? trustedge/physical_phase1_views.py
+
+=== HOST ===
+ M src/runtime/pi_service.py
+?? src/runtime/phase1_export.py

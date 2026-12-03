@@ -33,6 +33,19 @@ def main():
         args.lan, args.wan, args.subnet, args.dns = config.lan, config.wan, config.subnet, config.gateway
         args.port = config.api_port
         topology = dict(lan=config.lan, wan=config.wan, gateway=config.gateway, subnet=config.subnet)
+    # Docker lab / lab-on-Pi: publish fixed WAN service IPs so the Network Map
+    # draws LAN devices → firewall → webserver/sink/DNS (not orphan paths).
+    elif os.environ.get('TRUSTEDGE_LAB_BIND', '') == '1':
+        topology = dict(
+            lan=args.lan,
+            wan=args.wan,
+            gateway=os.environ.get('TRUSTEDGE_LAN_IP') or '172.20.0.2',
+            subnet=args.subnet or '172.20.0.0/24',
+            dns=args.dns or os.environ.get('TRUSTEDGE_DNS_IP') or '172.21.0.12',
+            webserver=os.environ.get('TRUSTEDGE_WEBSERVER_IP') or '172.21.0.10',
+            sink=os.environ.get('TRUSTEDGE_SINK_IP') or '172.21.0.11',
+            lab=True,
+        )
     db_url = args.database_url or os.environ.get('TRUSTEDGE_DATABASE_URL', '').strip() or None
     if not args.mode or (not args.database and not db_url):
         parser.error('provide --config, or --mode with --database / TRUSTEDGE_DATABASE_URL')
@@ -73,6 +86,12 @@ def main():
                  if args.mode == 'live' else None)
     server = LocalServer((bind, args.port), gateway, token, args.mode, collector, topology,
                          allow_non_loopback=lab_bind)
+    # Optional MailHog / SMTP notifications (no-op when TRUSTEDGE_SMTP_HOST unset).
+    try:
+        from .physical_notify_watch import start_background_watcher
+        start_background_watcher(interval_sec=15.0)
+    except Exception:
+        pass
     stop = threading.Event()
     def retry():
         while not stop.wait(5):

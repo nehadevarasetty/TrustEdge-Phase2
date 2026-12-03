@@ -1,0 +1,24 @@
+........................................................................ [ 20%]
+......................F...........ss.................................... [ 41%]
+........................................................................ [ 62%]
+...................................F.................................... [ 83%]
+.FF.F...........s......................................                  [100%]
+=================================== FAILURES ===================================
+/Users/nihaarikapv/cursor/trustedge-phase2-integration/host_capture/ipc.py:269: PermissionError: [Errno 1] Operation not permitted
+/Users/nihaarikapv/cursor/trustedge-phase2-integration/host_capture/ipc.py:269: PermissionError: [Errno 1] Operation not permitted
+/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:866: AssertionError: <EvaluatorState.FAILED: 'FAILED'> != <EvaluatorState.RUNNING: 'RUNNING'>
+/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:866: AssertionError: <EvaluatorState.FAILED: 'FAILED'> != <EvaluatorState.RUNNING: 'RUNNING'>
+/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:866: AssertionError: <EvaluatorState.FAILED: 'FAILED'> != <EvaluatorState.RUNNING: 'RUNNING'>
+=============================== warnings summary ===============================
+tests/test_baseline_densify.py::CameraDensifyTests::test_camera_densify_keeps_nonvolume_diagnostic_detectable
+  /Users/nihaarikapv/cursor/trustedge-phase2-integration/.venv/lib/python3.11/site-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (1000) reached and the optimization hasn't converged yet.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_host_capture_ipc.py::IpcTests::test_send_and_recv_packet_control
+FAILED tests/test_stage51_adversarial.py::IpcFramingTests::test_stream_length_prefix_roundtrip
+FAILED tests/test_stage53_lifecycle_and_put_nowait.py::EvaluatorLifecycleTests::test_start_stop_running
+FAILED tests/test_stage53_lifecycle_and_put_nowait.py::EndToEndSynthetic53::test_packet_reaches_evaluator_state
+FAILED tests/test_stage5_final_e2e.py::Stage5FinalE2E::test_full_path_put_nowait_to_dashboard
+5 failed, 335 passed, 3 skipped, 1 warning in 81.39s (0:01:21)

@@ -1,0 +1,16 @@
+START 20261123T094906Z PYTHONPATH=/Users/nihaarikapv/cursor/trustedge-phase2-integration:/Users/nihaarikapv/cursor/trustedge-phase2-integration:
+........................................................................ [ 21%]
+.............................ss......................................... [ 42%]
+........................................................................ [ 63%]
+........................................................................ [ 85%]
+..................................................                       [100%]
+=============================== warnings summary ===============================
+tests/test_baseline_densify.py::CameraDensifyTests::test_camera_densify_keeps_nonvolume_diagnostic_detectable
+  /Users/nihaarikapv/cursor/trustedge-phase2-integration/.venv/lib/python3.11/site-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (1000) reached and the optimization hasn't converged yet.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+336 passed, 2 skipped, 1 warning in 84.43s (0:01:24)
+EXIT=
+END 20261123T095031Z
+EXIT=0  # 336 passed, 2 skipped, 0 failed

@@ -1,0 +1,18 @@
+# Pi-only overlay: mount host eth1 runtime snapshot into the lab firewall
+# for Physical Device Observation on the existing /phase1 dashboard.
+#
+# Usage (on Pi, from lab/):
+#   docker compose -f docker-compose.yml \
+#     -f ../deployment/raspberry-pi/docker-compose.physical-bridge.yml \
+#     up -d --no-deps firewall
+#
+# Read-only. Does not enroll 192.168.10.x into lab Postgres or nft.
+
+services:
+  firewall:
+    volumes:
+      - /var/lib/trustedge/phase2-dashboard-state.json:/var/lib/trustedge-host/phase2-dashboard-state.json:ro
+      - /etc/trustedge/devices.json:/etc/trustedge-host/devices.json:ro
+    environment:
+      - TRUSTEDGE_PHYSICAL_SNAPSHOT_PATH=/var/lib/trustedge-host/phase2-dashboard-state.json
+      - TRUSTEDGE_PHYSICAL_DEVICES_PATH=/etc/trustedge-host/devices.json

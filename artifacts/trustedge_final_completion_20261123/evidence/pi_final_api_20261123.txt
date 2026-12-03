@@ -1,0 +1,6 @@
+UTC=2026-11-23T10:57:59Z
+evaluator_pid=1302
+{"status": "ok", "message": "TrustEdge API running (local-only; cloud telemetry disabled)", "data": {"ready": true, "api_available": true, "mode": "live", "window_seconds": null, "auth_enabled": true, "users_configured": true, "cloud_telemetry": "disabled", "firewall_ready": true, "capture_ok": true, "capture": {"running": true, "error": null, "dropped": 0, "buffered_packets": 313, "buffered_flows": 5, "enrolled_devices": 5, "enrollment_age_sec": 37.8, "last_packet_at": 1795431479.5764604, "last_packet_src": "172.20.0.14", "last_window_at": null, "last_window_ip": null, "last_db_write_at": null, "last_flush_at": null, "flush_count": 0, "windows_scored": 0, "sparse_skipped": 0, "flush_errors": 0, "last_flush_error": null, "worker_alive": true, "sniffer_running": true, "window_seconds": 60}, "subsystems": {"api": "available", "firewall": "ready", "docker_capture": "ok"}}}
+devices 200 0.282729
+topology 200 1.020333
+events/anomalies?n=20&observation_context=physical_observation 000 3.002318

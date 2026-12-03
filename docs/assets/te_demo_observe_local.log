@@ -1,0 +1,194 @@
+LOCAL_START 2026-11-15 11:17:30 IST
+--- poll 1 11:17:30 ---
+SNAP 11:17:31 trust 0.9557 tier CAUTIOUS normal 3 anomaly 0 reason scored bv 50 incomplete 5 seq {'expected_next_seq': 1444, 'last_seq': 1443, 'watermark_seq': 1440} enf False status running
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+WIN 496 COMPLETE scored pkts 53 score 0.3131 2026-11-14 19:07:00
+WIN 488 COMPLETE scored pkts 26 score 0.5676 2026-11-14 19:06:00
+LAPTOP_NEIGH ABSENT
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 2 11:18:16 ---
+SNAP 11:18:17 trust 0.9557 tier CAUTIOUS normal 3 anomaly 0 reason scored bv 50 incomplete 5 seq {'expected_next_seq': 1474, 'last_seq': 1473, 'watermark_seq': 1472} enf False status running
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+WIN 496 COMPLETE scored pkts 53 score 0.3131 2026-11-14 19:07:00
+WIN 488 COMPLETE scored pkts 26 score 0.5676 2026-11-14 19:06:00
+LAPTOP_NEIGH ABSENT
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 3 11:19:02 ---
+SNAP 11:19:03 trust 0.9557 tier CAUTIOUS normal 3 anomaly 0 reason scored bv 50 incomplete 5 seq {'expected_next_seq': 1502, 'last_seq': 1501, 'watermark_seq': 1472} enf False status running
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+WIN 496 COMPLETE scored pkts 53 score 0.3131 2026-11-14 19:07:00
+WIN 488 COMPLETE scored pkts 26 score 0.5676 2026-11-14 19:06:00
+LAPTOP_NEIGH ABSENT
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 4 11:19:48 ---
+SNAP 11:19:49 trust 0.9557 tier CAUTIOUS normal 3 anomaly 0 reason scored bv 50 incomplete 5 seq {'expected_next_seq': 1529, 'last_seq': 1528, 'watermark_seq': 1504} enf False status running
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+WIN 496 COMPLETE scored pkts 53 score 0.3131 2026-11-14 19:07:00
+WIN 488 COMPLETE scored pkts 26 score 0.5676 2026-11-14 19:06:00
+LAPTOP_NEIGH ABSENT
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 5 11:20:34 ---
+SNAP 11:20:35 trust 0.9557 tier CAUTIOUS normal 3 anomaly 0 reason scored bv 50 incomplete 5 seq {'expected_next_seq': 1557, 'last_seq': 1556, 'watermark_seq': 1536} enf False status running
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+WIN 496 COMPLETE scored pkts 53 score 0.3131 2026-11-14 19:07:00
+WIN 488 COMPLETE scored pkts 26 score 0.5676 2026-11-14 19:06:00
+LAPTOP_NEIGH ABSENT
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 6 11:21:20 ---
+SNAP 11:21:21 trust 0.9557 tier CAUTIOUS normal 3 anomaly 0 reason scored bv 50 incomplete 5 seq {'expected_next_seq': 1584, 'last_seq': 1583, 'watermark_seq': 1568} enf False status running
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+WIN 496 COMPLETE scored pkts 53 score 0.3131 2026-11-14 19:07:00
+WIN 488 COMPLETE scored pkts 26 score 0.5676 2026-11-14 19:06:00
+LAPTOP_NEIGH ABSENT
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 7 11:22:06 ---
+SNAP 11:22:07 trust 0.9557 tier CAUTIOUS normal 3 anomaly 0 reason scored bv 50 incomplete 5 seq {'expected_next_seq': 1613, 'last_seq': 1612, 'watermark_seq': 1600} enf False status running
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+WIN 496 COMPLETE scored pkts 53 score 0.3131 2026-11-14 19:07:00
+WIN 488 COMPLETE scored pkts 26 score 0.5676 2026-11-14 19:06:00
+LAPTOP_NEIGH ABSENT
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 8 11:22:52 ---
+SNAP 11:22:52 trust 0.9557 tier CAUTIOUS normal 3 anomaly 0 reason scored bv 50 incomplete 5 seq {'expected_next_seq': 1639, 'last_seq': 1638, 'watermark_seq': 1632} enf False status running
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+WIN 496 COMPLETE scored pkts 53 score 0.3131 2026-11-14 19:07:00
+WIN 488 COMPLETE scored pkts 26 score 0.5676 2026-11-14 19:06:00
+LAPTOP_NEIGH ABSENT
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d STALE 
+--- poll 9 11:23:38 ---
+SNAP 11:23:38 trust 0.9557 tier CAUTIOUS normal 3 anomaly 0 reason scored bv 50 incomplete 5 seq {'expected_next_seq': 1669, 'last_seq': 1668, 'watermark_seq': 1664} enf False status running
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+WIN 496 COMPLETE scored pkts 53 score 0.3131 2026-11-14 19:07:00
+WIN 488 COMPLETE scored pkts 26 score 0.5676 2026-11-14 19:06:00
+LAPTOP_NEIGH ABSENT
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d DELAY 
+--- poll 10 11:24:23 ---
+SNAP 11:24:24 trust 0.9557 tier CAUTIOUS normal 3 anomaly 0 reason scored bv 50 incomplete 5 seq {'expected_next_seq': 1695, 'last_seq': 1694, 'watermark_seq': 1664} enf False status running
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+WIN 496 COMPLETE scored pkts 53 score 0.3131 2026-11-14 19:07:00
+WIN 488 COMPLETE scored pkts 26 score 0.5676 2026-11-14 19:06:00
+LAPTOP_NEIGH ABSENT
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 11 11:25:09 ---
+SNAP 11:25:10 trust 0.9557 tier CAUTIOUS normal 3 anomaly 0 reason scored bv 50 incomplete 5 seq {'expected_next_seq': 1722, 'last_seq': 1721, 'watermark_seq': 1696} enf False status running
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+WIN 496 COMPLETE scored pkts 53 score 0.3131 2026-11-14 19:07:00
+WIN 488 COMPLETE scored pkts 26 score 0.5676 2026-11-14 19:06:00
+LAPTOP_NEIGH ABSENT
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 12 11:25:55 ---
+SNAP 11:25:56 trust 0.9557 tier CAUTIOUS normal 3 anomaly 0 reason scored bv 50 incomplete 5 seq {'expected_next_seq': 1754, 'last_seq': 1753, 'watermark_seq': 1728} enf False status running
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+WIN 496 COMPLETE scored pkts 53 score 0.3131 2026-11-14 19:07:00
+WIN 488 COMPLETE scored pkts 26 score 0.5676 2026-11-14 19:06:00
+LAPTOP_NEIGH ABSENT
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 13 11:26:41 ---
+SNAP 11:26:42 trust 0.9557 tier CAUTIOUS normal 3 anomaly 0 reason scored bv 50 incomplete 5 seq {'expected_next_seq': 1781, 'last_seq': 1780, 'watermark_seq': 1760} enf False status running
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+WIN 496 COMPLETE scored pkts 53 score 0.3131 2026-11-14 19:07:00
+WIN 488 COMPLETE scored pkts 26 score 0.5676 2026-11-14 19:06:00
+LAPTOP_NEIGH ABSENT
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+--- poll 14 11:27:27 ---
+SNAP 11:27:28 trust 0.9557 tier CAUTIOUS normal 3 anomaly 0 reason scored bv 50 incomplete 5 seq {'expected_next_seq': 1808, 'last_seq': 1807, 'watermark_seq': 1792} enf False status running
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+WIN 496 COMPLETE scored pkts 53 score 0.3131 2026-11-14 19:07:00
+WIN 488 COMPLETE scored pkts 26 score 0.5676 2026-11-14 19:06:00
+LAPTOP_NEIGH ABSENT
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d DELAY 
+--- poll 15 11:28:13 ---
+SNAP 11:28:13 trust 0.9557 tier CAUTIOUS normal 3 anomaly 0 reason scored bv 50 incomplete 5 seq {'expected_next_seq': 1836, 'last_seq': 1835, 'watermark_seq': 1824} enf False status running
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+WIN 496 COMPLETE scored pkts 53 score 0.3131 2026-11-14 19:07:00
+WIN 488 COMPLETE scored pkts 26 score 0.5676 2026-11-14 19:06:00
+LAPTOP_NEIGH ABSENT
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d STALE 
+--- poll 16 11:28:58 ---
+SNAP 11:28:59 trust 0.9557 tier CAUTIOUS normal 3 anomaly 0 reason scored bv 50 incomplete 5 seq {'expected_next_seq': 1864, 'last_seq': 1863, 'watermark_seq': 1856} enf False status running
+WIN 529 COMPLETE scored pkts 108 score 0.0324 2026-11-14 19:13:00
+WIN 523 COMPLETE scored pkts 67 score 0.0667 2026-11-14 19:12:00
+WIN 518 COMPLETE scored pkts 108 score 0.282 2026-11-14 19:11:00
+WIN 512 COMPLETE scored pkts 7 score 0.9194 2026-11-14 19:10:00
+WIN 506 COMPLETE scored pkts 78 score 0.0 2026-11-14 19:09:00
+WIN 500 COMPLETE scored pkts 40 score 0.1707 2026-11-14 19:08:00
+WIN 496 COMPLETE scored pkts 53 score 0.3131 2026-11-14 19:07:00
+WIN 488 COMPLETE scored pkts 26 score 0.5676 2026-11-14 19:06:00
+LAPTOP_NEIGH ABSENT
+OTHER_NEIGH 192.168.0.254 dev eth1 lladdr b0:95:75:88:dd:2d STALE ; 192.168.10.120 dev eth1 lladdr b0:95:75:88:dd:2d REACHABLE 
+LOCAL_END 2026-11-15 11:29:44 IST

@@ -1,0 +1,14 @@
+........................F.............................................F. [ 28%]
+...................ss................................................... [ 57%]
+........................................................................ [ 86%]
+..................................                                       [100%]
+=============================== warnings summary ===============================
+tests/test_baseline_densify.py::CameraDensifyTests::test_camera_densify_keeps_nonvolume_diagnostic_detectable
+  /Users/nihaarikapv/cursor/trustedge-phase2-integration/.venv/lib/python3.11/site-packages/sklearn/neural_network/_multilayer_perceptron.py:691: ConvergenceWarning: Stochastic Optimizer: Maximum iterations (1000) reached and the optimization hasn't converged yet.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_backend_hardening.py::AuthAndApiHardeningTests::test_login_refresh_and_unauthorized
+FAILED tests/test_gateway.py::PolicyTests::test_ordering_and_destination_constraints_and_atomic_batch
+2 failed, 246 passed, 2 skipped, 1 warning in 120.25s (0:02:00)

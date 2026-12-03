@@ -250,7 +250,16 @@ class PolicyTests(unittest.TestCase):
         script = options['input']
         self.assertTrue(script.startswith('add table inet trustedge\ndelete table inet trustedge\n'))
         self.assertIn('meta nfproto ipv6 drop', script)
-        self.assertNotIn('ct state established,related accept', script)
+        # INPUT chain must carry ct state established,related accept so the
+        # gateway's own return traffic (PostgreSQL, local sockets) is accepted.
+        # FORWARD chain must NOT carry it — devices may only use narrower
+        # 'ct state established accept' on specific reply paths, never the
+        # broader 'related' shortcut that would let device traffic bypass
+        # destination constraints via connection-state alone.
+        input_section = script.split('chain forward', 1)[0]
+        forward_section = script.split('chain forward', 1)[1]
+        self.assertIn('ct state established,related accept', input_section)
+        self.assertNotIn('ct state established,related accept', forward_section)
         self.assertLess(script.index('udp dport 53'), script.index(f'ip saddr {IP} drop'))
         cautious = policy.render({IP: {'desired_tier': 'CAUTIOUS', 'destinations': ['192.0.2.10']}})
         self.assertIn('ip daddr 192.0.2.10 tcp dport { 80, 443 } limit rate', cautious)
